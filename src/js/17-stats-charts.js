@@ -1160,14 +1160,14 @@ function renderStats() {
   // Cash-flow reading, not the daily-average trend — matches the overview card (A-1).
   const predicted = isRolling ? StatsEngine.getPeriodPredictedMonthEndTotal() : StatsEngine.getPredictedMonthEndTotal(statsMonth);
   const budget = DataStore.getMonthlyIncome(statsMonth) || DataStore.getBudget(statsMonth);
-  const remainingLimit = isRolling ? StatsEngine.getPeriodRemainingDailyLimit() : StatsEngine.getRemainingDailyLimit(statsMonth);
 
   // Spendable budget for stats page — shared chain, instalment plans included
   const spStats = StatsEngine.getSpendablePlan(statsMonth);
   const totalBillsStats = spStats.totalBills;
-  const paidBillsStats = isRolling ? StatsEngine.getPeriodBillSpending() : StatsEngine.getBillSpendingActual(statsMonth);
-  const unpaidPlannedBillsStats = Math.max(0, totalBillsStats - paidBillsStats);
-  const effectiveTotalStats = monthTotal + unpaidPlannedBillsStats;
+  // 本月还剩 / 余额 are this-month figures (income and planned bills are set per month),
+  // so they use the calendar month's spending and payments even in the 30-day view.
+  const unpaidPlannedBillsStats = Math.max(0, totalBillsStats - StatsEngine.getBillSpendingActual(statsMonth));
+  const effectiveTotalStats = StatsEngine.getMonthTotal(statsMonth) + unpaidPlannedBillsStats;
   // Savings forecast is always the calendar month's, like the overview and the
   // rings (rule #11) — "budget − last-30-days spend" was not a forecast at all.
   // 预计储蓄 is after the purchase plans took their share; 预计结余 is before.
@@ -1186,8 +1186,8 @@ function renderStats() {
     const daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
     const remainingDays = daysInMonth - now.getDate();
     if (remainingDays <= 0) return 0;
-    const varSpendingStats = isRolling ? StatsEngine.getPeriodVariableSpending() : StatsEngine.getVariableSpending(statsMonth);
-    const remainingAmt = spendableBudgetStats - varSpendingStats;
+    // "days left" counts the calendar month, so the money spent is the month's too
+    const remainingAmt = spendableBudgetStats - StatsEngine.getVariableSpending(statsMonth);
     return Math.max(0, remainingAmt / remainingDays);
   })();
 
@@ -1250,7 +1250,7 @@ function renderStats() {
     <!-- Stats cards row 1: Core summary -->
     <div class="grid-4 mb-16">
       <div class="card"><div class="card-title">${isCustom ? __('stats.rangeTotal') : (isRolling ? __('stats.rollingTotal') : __('stats.monthTotal'))}</div><div class="text-xl font-bold" style="color:var(--primary)">${formatMoney(isCustom ? rangeTotal.total : monthTotal)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.monthTotalBreakdownPrefix')}${__('stats.daily')} ${formatMoney(monthTotal - (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)))} · ${__('stats.bills')} ${formatMoney(isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth))}</div>` : ''}</div>
-      <div class="card"><div class="card-title">${isCustom ? __('stats.recordCount') : __('stats.dailyAvg')}</div><div class="text-xl font-bold">${isCustom ? rangeTotal.count : formatMoney(dailyAvg)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.dailyAvgDaily')} ${formatMoney(isRolling ? StatsEngine.getPeriodDailyAverage() : StatsEngine.getDailyAverageVariable(statsMonth))}</div>` : ''}</div>
+      <div class="card"><div class="card-title">${isCustom ? __('stats.recordCount') : __('stats.dailyAvg')}</div><div class="text-xl font-bold">${isCustom ? rangeTotal.count : formatMoney(dailyAvg)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.dailyAvgDaily')} ${formatMoney(isRolling ? StatsEngine.getPeriodDailyAverageVariable() : StatsEngine.getDailyAverageVariable(statsMonth))}</div>` : ''}</div>
       <div class="card"><div class="card-title">${isRolling ? __('stats.predictedRolling') : __('stats.predicted')}</div><div class="text-xl font-bold">${formatMoney(predicted)}</div>${(() => {
         if (isCustom) return '';
         try {
@@ -1319,7 +1319,7 @@ function renderStats() {
       <div class="card">
         <div class="card-title">${__('stats.maxSpendingDay')}</div>
         <div class="text-xl font-bold">${maxDay ? formatMoney(maxDay.total) : ''}</div>
-        ${maxDay ? `<div class="text-xs text-muted mt-4">${isCustom ? maxDay.day : statsMonth.slice(0,7) + '-' + String(maxDay.day).padStart(2,'0')}</div>` : ''}
+        ${maxDay ? `<div class="text-xs text-muted mt-4">${isCustom || isRolling ? maxDay.day : statsMonth.slice(0,7) + '-' + String(maxDay.day).padStart(2,'0')}</div>` : ''}
       </div>
     </div>
 
@@ -2152,7 +2152,7 @@ function drawLineChart(canvasId, month, startDate, endDate) {
         ctx.fillStyle = tc.textMuted;
         ctx.font = '10px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(d.day, x, h - 5);
+        ctx.fillText(/^\d{4}-\d{2}-\d{2}$/.test(String(d.day)) ? String(d.day).slice(5) : d.day, x, h - 5);
       }
     });
   }
@@ -2296,7 +2296,9 @@ function drawBarChart(canvasId, month, startDate, endDate) {
     ctx.fillText(formatMoney(d.total), x + barW/2, y - 5);
 
     // Budget progress bar under label
-    if (d.id) {
+    // A category budget is for one calendar month: a 30-day or custom-range total is
+    // not comparable to it, so those views get no budget bar.
+    if (d.id && isPlainMonthView(startDate, endDate)) {
       const catBudget = DataStore.getCategoryBudgetAmount(d.id, budgetMonth);   // RM, also for a % budget
       if (catBudget > 0) {
         const ratio = d.total / catBudget;

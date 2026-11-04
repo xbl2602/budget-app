@@ -14,7 +14,7 @@
 // docs/superpowers/specs/2026-09-28-changelog-announcement-design.md.
 // Do not confuse this with the cloud ledger's monotonic integer `version` in
 // 28-cloud-sync.js — that is a different concept in a different IIFE.
-const APP_VERSION = '3.8.0';
+const APP_VERSION = '3.8.1';
 
 const COLORS = [
   '#6366F1','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#14B8A6',
@@ -159,32 +159,43 @@ function getStatsRange() {
   return localStorage.getItem('budgetStatsRange') || 'month';
 }
 
+// The statistics window: the calendar month, or the 30 whole days ending today.
+// Both ends are whole days — start at 00:00 of the first day, end at 23:59:59.999 of
+// the last — and `startKey` / `endKey` are the same two days as 'YYYY-MM-DD' keys.
+// Records are matched by those KEYS (inDayRange), never by comparing timestamps with
+// the current clock time: a window that started "29 days ago at 14:30" dropped the
+// first day's earlier entries, and one that ended "now" dropped anything logged for
+// later today, so the totals disagreed with the label and with the records page.
 function getPeriodDateRange() {
   const range = getStatsRange();
   const now = new Date();
+  let start, end, out;
   if (range === 'month') {
-    const start = new Date(now.getFullYear(), now.getMonth(), 1);
-    const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    return { 
-      start, end, 
-      daysInPeriod: end.getDate(), 
+    start = new Date(now.getFullYear(), now.getMonth(), 1);
+    end = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+    out = {
+      daysInPeriod: end.getDate(),
       daysPassed: now.getDate(),
       label: __('constants.yearMonth', now.getFullYear(), now.getMonth() + 1),
       key: now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0')
     };
   } else {
-    const end = new Date(now);
-    const start = new Date(now);
-    start.setDate(start.getDate() - 29);
-    const diffDays = Math.floor((end - start) / 86400000) + 1;
-    return {
-      start, end,
+    // new Date(y, m, d - 29) rolls over months and DST correctly; setDate on a copy
+    // of "now" would keep the clock time.
+    start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    out = {
       daysInPeriod: 30,
-      daysPassed: diffDays,
+      daysPassed: 30,
       label: localDateKey(start).slice(5) + ' → ' + localDateKey(end).slice(5),
       key: 'rolling30'
     };
   }
+  out.start = start;
+  out.end = end;
+  out.startKey = localDateKey(start);
+  out.endKey = localDateKey(end);
+  return out;
 }
 
   // i18n translations

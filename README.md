@@ -1,4 +1,4 @@
-# 记账软件 · Budget App v3.8.0
+# 记账软件 · Budget App v3.8.1
 
 > Personal Budget Tracker — Zero-dependency single-page HTML app. Fully offline, runs entirely in your browser.
 
@@ -123,6 +123,13 @@ Dark/light mode toggle, monthly budget configuration, 2-mode savings target (fix
 ### 📱 手机版 Mobile Companion
 轻量级手机专用版本 `money-wise-mobile.html`，支持完整的记账增删改查、分类管理、JSON 导入导出。
 适合在手机上快速记录，导出 JSON 后在主应用导入。单 HTML 文件，零依赖。
+
+### v3.8.1 「近30天」统计范围修复（小版本，无公告）
+
+- **📆 窗口按整天算**：以前窗口从「29 天前的此刻」到「此刻」，第一天更早的记录、今天更晚的记录被丢，总额和标签、流水页对不上。现在是 30 个整天（10-06 零点到 11-04 深夜），按日期键匹配，与流水页、自定义范围同一套规则。
+- **🧮 数字口径**：关掉「含固定账单」后近 30 天日均不再含账单；「没付的账单」不再被上个月已付的房租抵掉；总览和报告的预算环、「本月还剩」始终按本月算（月收入是按月设的）；近 30 天下报告页分类表、总览 Top5、统计页柱状图不再拿 30 天花费去比某个月的分类预算（凭空报超支），报告页写了说明；报告页句子改写「近30天已消费」。
+- **📊 统计页**：「最高消费日」日期标签不再拼成 `2026-11-2026-10-20`；折线图补满 30 天（没消费的日子是 0）；「还剩 N 天」与下方小卡片同用本月数据。
+- **🧹 其它**：删掉永远返回 0 且没人显示的 `getPeriodRemainingDailyLimit`；只有年月日的分摊账单按本地当天算；帮助文字不再说假设分析跟着近 30 天走（它永远按本月）。新增 `tests/rolling30-test.js`。
 
 ### v3.8.0 金额框支持 Excel 式算式（中版本，带公告）
 

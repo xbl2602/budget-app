@@ -19,7 +19,7 @@ function renderOverview() {
   const budget = DataStore.getMonthlyIncome(month) || DataStore.getBudget(month);
   const dailyAvg = includeBills
     ? (isRolling ? StatsEngine.getPeriodDailyAverage() : StatsEngine.getDailyAverage(month))
-    : (isRolling ? StatsEngine.getPeriodDailyAverage() : StatsEngine.getDailyAverageVariable(month));
+    : (isRolling ? StatsEngine.getPeriodDailyAverageVariable() : StatsEngine.getDailyAverageVariable(month));
   // Cash-flow reading ("预测月总支出" can never sit below what's already been
   // spent) — use the month-end total, not the daily-average trend (A-1/A-3).
   const predictedBreakdown = includeBills
@@ -28,7 +28,6 @@ function renderOverview() {
   const predicted = (predictedBreakdown && predictedBreakdown.predicted != null) ? predictedBreakdown.predicted : (includeBills
     ? (isRolling ? StatsEngine.getPeriodPredictedMonthEndTotal() : StatsEngine.getPredictedMonthEndTotal(month))
     : (StatsEngine.getDailyAverageVariable(month) * new Date(now.getFullYear(), now.getMonth()+1, 0).getDate()));
-  const remainingLimit = isRolling ? StatsEngine.getPeriodRemainingDailyLimit() : StatsEngine.getRemainingDailyLimit(month);
   const last7 = StatsEngine.getLast7Days();
   const overspent = StatsEngine.getOverspentCategories(month);
   const catTotals = isRolling ? StatsEngine.getPeriodCategoryTotals() : StatsEngine.getCategoryTotals(month);
@@ -65,7 +64,7 @@ function renderOverview() {
   // to pay. 本月还剩 is money in the bank, so it cannot depend on the 含固定账单
   // switch — monthTotal above does, and using it here showed RM1,400 with the
   // switch on and RM2,400 with it off, for the same month.
-  const allSpent = isRolling ? StatsEngine.getPeriodTotal() : StatsEngine.getMonthTotal(month);
+  const allSpent = StatsEngine.getMonthTotal(month);   // 本月还剩 is a this-month figure
   const effectiveTotal = allSpent + unpaidPlannedBills;
   // 预计储蓄 = what is left AFTER the purchase plans took their share — the same
   // figure the plan panel shows, and the one the savings target is held against.
@@ -84,21 +83,13 @@ function renderOverview() {
   const spendableBudget = sp.spendableBudget;
   // What plans really took this month — less than the due amount if money ran short
   const planPaidThisMonth = (typeof PlanMath !== 'undefined') ? PlanMath.getVirtualPaid(month) : 0;
+  // The budget ring is measured against the MONTH's income, so it counts the calendar
+  // month's spending whatever the stats range says (rule #11) — a 30-day sum held up
+  // against one month's income would be two different periods.
+  const ringSpent = includeBills ? StatsEngine.getMonthTotal(month) : StatsEngine.getVariableSpending(month);
   const budgetPct = includeBills
-    ? (budget > 0 ? (monthTotal / budget) * 100 : 0)
-    : (spendableBudget > 0 ? (monthTotal / spendableBudget) * 100 : 0);
-
-  // Remaining daily limits (dynamic: account for what's already spent)
-  // monthTotal already changes with includeBills toggle
-  const remainingLimitSpendable = (() => {
-    const baseBudget = includeBills ? budget : spendableBudget;
-    if (!baseBudget || baseBudget <= 0) return 0;
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
-    const remainingDays = daysInMonth - now.getDate();
-    if (remainingDays <= 0) return 0;
-    const remainingAmt = baseBudget - monthTotal;
-    return Math.max(0, remainingAmt / remainingDays);
-  })();
+    ? (budget > 0 ? (ringSpent / budget) * 100 : 0)
+    : (spendableBudget > 0 ? (ringSpent / spendableBudget) * 100 : 0);
 
   // Savings progress: how close to savings target based on predicted savings
   const actualSavings = Math.max(0, budget - effectiveTotal);
@@ -274,8 +265,9 @@ function renderOverview() {
         </div>
         <canvas id="budgetRing" width="160" height="160" style="max-width:160px;margin:8px auto"></canvas>
         <div class="text-sm text-secondary" style="${budgetPct > 100 ? 'color:var(--danger);font-weight:600' : ''}">
-          ${budget ? (budgetPct > 100 ? __('overview.overspentAmount', formatMoney(monthTotal - (includeBills ? budget : spendableBudget))) : formatMoney(monthTotal) + ' / ' + formatMoney(includeBills ? budget : spendableBudget)) : '—'}
+          ${budget ? (budgetPct > 100 ? __('overview.overspentAmount', formatMoney(ringSpent - (includeBills ? budget : spendableBudget))) : formatMoney(ringSpent) + ' / ' + formatMoney(includeBills ? budget : spendableBudget)) : '—'}
         </div>
+        ${isRolling ? `<div class="text-xs text-muted mt-4">${__('overview.ringMonthNote')}</div>` : ''}
         ${targetAmount > 0 && budget > 0 ? `<div class="text-xs text-muted mt-4">${__('overview.monthlyIncome')} ${formatMoney(budget)}${totalBills > 0 ? ' − ' + __('overview.billsLabel') + ' ' + formatMoney(totalBills) : ''} − ${__('overview.savingsLabel')} ${formatMoney(targetAmount)} = ${__('overview.dailySpendable')} ${formatMoney(spendableBudget)}</div>` : ''}
       </div>
 
@@ -371,7 +363,9 @@ function renderOverview() {
     <div class="card mb-16">
       <div class="card-title">${__('overview.top5')}</div>
       ${topCats.length ? topCats.map((item, i) => {
-        const catBudget = item.cat.id && !item.isBill ? DataStore.getCategoryBudgetAmount(item.cat.id, month) : 0;   // RM, also for a % budget
+        // A category budget is for one calendar month, so a 30-day total can't be held up
+        // against it: no 超支 / 预算内 badge in the 30-day view (the 预算进度 card below has them).
+        const catBudget = item.cat.id && !item.isBill && !isRolling ? DataStore.getCategoryBudgetAmount(item.cat.id, month) : 0;   // RM, also for a % budget
         const exceeded = catBudget > 0 && item.total > catBudget;
         return `
         <div class="flex items-center justify-between" style="padding:8px 0;border-bottom:1px solid var(--border)">
@@ -514,6 +508,7 @@ function refreshOverviewBudget() {
     'overview.emptyHint': { zh: '还没有任何记录，点击下方按钮开始记账吧！', en: 'No records yet, click below to start!' },
     'overview.firstRecord': { zh: '✏️ 记第一笔账', en: '✏️ Add First Record' },
     'overview.title.rolling': { zh: '近30天支出', en: 'Last 30 Days' },
+    'overview.ringMonthNote': { zh: '这个圆环按「本月」算（月收入是按月设的），不受「近30天」影响', en: 'This ring is for the current month (income is set per month), not the last 30 days' },
     'overview.title.monthly': { zh: '本月总支出', en: 'Monthly Spending' },
     'overview.dailyBillsHint': { zh: '本月总支出 = 日常净支出 + 账单流水；日常净支出已扣掉他人已还款', en: 'Total = daily net + bill records; daily net already deducts repayments received' },
     'overview.realSpendingHint': { zh: '本月总支出含你替他人垫付、待收回的钱；你的实际承担 + 待收回 = 上方合计', en: 'Total includes money you fronted for others; your share + to-collect = total above' },

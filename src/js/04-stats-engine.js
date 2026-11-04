@@ -165,8 +165,12 @@ const StatsEngine = {
   getUnpaidPlannedBills(month) {
     return Math.max(0, DataStore.getBillTotal(month) - this.getBillSpendingActual(month));
   },
+  // Planned bills are set per calendar month, so "not yet paid" is this calendar month's
+  // plan minus what has been paid THIS month. It must not subtract the window's bill
+  // payments: the last 30 days reach into the previous month, and last month's rent
+  // would be counted as paying this month's.
   getPeriodUnpaidPlannedBills() {
-    return Math.max(0, DataStore.getBillTotal(getMonthKey(new Date().toISOString())) - this.getPeriodBillSpending());
+    return this.getUnpaidPlannedBills(getMonthKey(new Date().toISOString()));
   },
 
   getPredictedBreakdown(month) {
@@ -326,12 +330,19 @@ const StatsEngine = {
   },
 
   // ===== Split Contributions (reimbursements reduce spending) =====
+  // When a split bill happened. A bare 'YYYY-MM-DD' is a LOCAL day (new Date() would
+  // read it as UTC midnight, which is 08:00 in Kuala Lumpur and the evening before in
+  // the Americas, and push it across a window edge).
+  _billWhen(b) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(b.date)) ? parseLocalDay(b.date, false) : new Date(b.date);
+  },
+
   _splitContribBetween(start, end) {
     let total = 0;
     const bills = (typeof SplitEngine !== 'undefined' && SplitEngine.getSplitBills) ? SplitEngine.getSplitBills() : [];
     bills.forEach(b => {
       if (b.payer !== 'self') return;
-      const d = new Date(b.date);
+      const d = this._billWhen(b);
       if (isNaN(d.getTime()) || d < start || d > end) return;
       (b.participants || []).forEach(p => {
         // Money actually received — a partial repayment counts for what it is
@@ -350,7 +361,7 @@ const StatsEngine = {
     const bills = (typeof SplitEngine !== 'undefined' && SplitEngine.getSplitBills) ? SplitEngine.getSplitBills() : [];
     bills.forEach(b => {
       if (b.payer !== 'self') return;
-      const d = new Date(b.date);
+      const d = this._billWhen(b);
       if (isNaN(d.getTime()) || d < start || d > end) return;
       (b.participants || []).forEach(p => {
         const amt = parseFloat(p.share) || 0;
@@ -412,7 +423,7 @@ const StatsEngine = {
       // netting it out of the month total must not change retroactively.
       // Archiving is reversible via 恢复 if the user does want to chase it.
       if (b.archived) return;
-      const d = new Date(b.date);
+      const d = this._billWhen(b);
       if (isNaN(d.getTime()) || d < start || d > end) return;
       (b.participants || []).forEach(p => {
         const amt = SplitEngine.partOwed(p);   // still outstanding, partials netted off
@@ -677,19 +688,15 @@ const StatsEngine = {
   },
 
   // ===== Period-Aware Methods (Stats Range: month or rolling30) =====
+  // Matched by calendar-day key (see getPeriodDateRange), the same rule the records
+  // page and the custom range use, so every page counts the same entries.
   getPeriodRecords() {
-    const { start, end } = getPeriodDateRange();
-    return expenseRecords(DataStore.getRecords().filter(r => {
-      const d = new Date(r.date || r.createdAt);
-      return d >= start && d <= end;
-    }));
+    const { startKey, endKey } = getPeriodDateRange();
+    return expenseRecords(DataStore.getRecords().filter(r => inDayRange(r, startKey, endKey)));
   },
   getPeriodIncomeRecords() {
-    const { start, end } = getPeriodDateRange();
-    return incomeRecords(DataStore.getRecords().filter(r => {
-      const d = new Date(r.date || r.createdAt);
-      return d >= start && d <= end;
-    }));
+    const { startKey, endKey } = getPeriodDateRange();
+    return incomeRecords(DataStore.getRecords().filter(r => inDayRange(r, startKey, endKey)));
   },
   getPeriodIncome() {
     return this.getPeriodIncomeRecords().reduce((s, r) => s + (r.amount || 0), 0);
@@ -716,6 +723,14 @@ const StatsEngine = {
     const { daysPassed } = getPeriodDateRange();
     const records = this.getPeriodRecords().filter(r => !r.excludeFromAvg);
     // Only my real share counts: others' shares (paid or not) are not my spending
+    const realSpent = records.reduce((s, r) => s + r.amount, 0) - this.splitOthersOf(records);
+    return daysPassed > 0 ? realSpent / daysPassed : 0;
+  },
+  // Twin of getDailyAverageVariable: the everyday pace WITHOUT bills and card
+  // instalments (what the 含固定账单 switch leaves when it is off).
+  getPeriodDailyAverageVariable() {
+    const { daysPassed } = getPeriodDateRange();
+    const records = this.getPeriodRecords().filter(r => !this.isFixedRecord(r) && !r.excludeFromAvg);
     const realSpent = records.reduce((s, r) => s + r.amount, 0) - this.splitOthersOf(records);
     return daysPassed > 0 ? realSpent / daysPassed : 0;
   },
@@ -747,16 +762,6 @@ const StatsEngine = {
     });
     return totals;
   },
-  getPeriodRemainingDailyLimit() {
-    const { daysPassed, daysInPeriod } = getPeriodDateRange();
-    const income = DataStore.getMonthlyIncome(getMonthKey(new Date().toISOString())) || DataStore.getBudget(getMonthKey(new Date().toISOString()));
-    if (!income || income <= 0) return 0;
-    const spent = this.getPeriodTotal();
-    const remainingDays = daysInPeriod - daysPassed;
-    if (remainingDays <= 0) return 0;
-    const remainingAmt = income - spent;
-    return Math.max(0, remainingAmt / remainingDays);
-  },
   getPeriodBillSpending() {
     const records = this.getPeriodRecords();
     const billCatIds = new Set((DataStore.getBillCategories() || []).map(c => c.id));
@@ -787,7 +792,16 @@ const StatsEngine = {
     Object.entries(contribP).forEach(([k, v]) => {
       if (k in daily) daily[k] -= v;
     });
-    return Object.entries(daily).sort((a,b) => a[0].localeCompare(b[0])).map(([day, total]) => ({ day, total }));
+    // Every day of the window, days without spending as 0 — like getDailyTotals does for
+    // a month. Listing only the days that had records drew the line chart with the quiet
+    // days squeezed out, so a gap of a week looked like one step.
+    const { start, end } = getPeriodDateRange();
+    const out = [];
+    for (let d = new Date(start); d <= end; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
+      const key = localDateKey(d);
+      out.push({ day: key, total: daily[key] || 0 });
+    }
+    return out;
   }
 };
 

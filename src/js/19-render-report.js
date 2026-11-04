@@ -28,8 +28,12 @@ function renderReport() {
   // Savings target amount — shared chain, instalment plans included
   const spRep = StatsEngine.getSpendablePlan(month);
   const totalBills = spRep.totalBills;
-  const paidBillsRep = isRolling ? StatsEngine.getPeriodBillSpending() : StatsEngine.getBillSpendingActual(month);
-  const unpaidPlannedBillsRep = Math.max(0, totalBills - paidBillsRep);
+  // Figures that are held against the MONTH's settings (income, planned bills, category
+  // budgets) use the calendar month's spending even in the 30-day view: a 30-day sum
+  // against one month's income is two different periods. `monthTotal` above stays the
+  // window's, for the "what did I spend" cards.
+  const calMonthTotal = isRolling ? StatsEngine.getMonthTotal(month) : monthTotal;
+  const unpaidPlannedBillsRep = Math.max(0, totalBills - StatsEngine.getBillSpendingActual(month));
   const netDisposable = spRep.netDisposable;
   const targetAmount = spRep.targetAmount;
   const planDueVirtual = spRep.planDueVirtual;
@@ -40,7 +44,7 @@ function renderReport() {
   // total is held against the income, like the overview and this table's footer do.
   const spendableBudget = spRep.spendableBudget + (spRep.planDueCredit || 0);
   const variableSpending = isRolling ? StatsEngine.getPeriodVariableSpending() : StatsEngine.getVariableSpending(month);
-  const actualSavings = Math.max(0, budget - (monthTotal + unpaidPlannedBillsRep));
+  const actualSavings = Math.max(0, budget - (calMonthTotal + unpaidPlannedBillsRep));
   const savingsRate = budget > 0 ? (actualSavings / budget * 100) : 0;
   // Cash-flow projection, not the daily-average trend — matches the overview card (A-1).
   const predicted = isRolling ? StatsEngine.getPeriodPredictedMonthEndTotal() : StatsEngine.getPredictedMonthEndTotal(month);
@@ -81,7 +85,8 @@ function renderReport() {
   const rootCats = DataStore.getExpenseRootCategories();
   const catTableRows = rootCats.map(c => {
     const spent = rootTotals[c.id] || 0;
-    const catBudget = DataStore.getCategoryBudgetAmount(c.id, month);   // RM, also for a % budget
+    // A category budget is for one calendar month: the 30-day view doesn't compare to it
+    const catBudget = isRolling ? 0 : DataStore.getCategoryBudgetAmount(c.id, month);   // RM, also for a % budget
     const remaining = catBudget > 0 ? catBudget - spent : 0;
     const pct = catBudget > 0 ? (spent / catBudget * 100) : 0;
     const status = catBudget > 0 ? (spent <= catBudget ? __('report.withinBudget') : __('report.overspent')) : __('report.dash');
@@ -116,7 +121,7 @@ function renderReport() {
         </div>
         <div class="card" style="text-align:center">
           <div class="card-title">${__('report.totalExpenditure')}</div>
-          <div class="text-xl font-bold" style="${budget > 0 ? 'color:' + (monthTotal <= budget ? 'var(--success)' : 'var(--danger)') : ''}">${formatMoney(monthTotal)}</div>
+          <div class="text-xl font-bold" style="${budget > 0 && !isRolling ? 'color:' + (monthTotal <= budget ? 'var(--success)' : 'var(--danger)') : ''}">${formatMoney(monthTotal)}</div>
           ${(() => {
             const billActual = isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(month);
             if (billActual > 0) {
@@ -142,7 +147,8 @@ function renderReport() {
           <div class="card-title">${__('report.incomeExpenseProgress')}</div>
           <canvas id="reportBudgetRing" width="160" height="160" style="max-width:160px;margin:8px auto"></canvas>
           <div class="text-sm text-secondary">
-            ${budget > 0 ? formatMoney(monthTotal) + ' / ' + formatMoney(budget) : __('report.notSetIncome')}
+            ${budget > 0 ? formatMoney(calMonthTotal) + ' / ' + formatMoney(budget) : __('report.notSetIncome')}
+            ${isRolling && budget > 0 ? `<div class="text-xs text-muted mt-4">${__('report.ringMonthNote')}</div>` : ''}
             ${totalBills > 0 ? `<div class="text-xs text-muted mt-4">${__('report.netIncome')} ${formatMoney(netDisposable)} · ${__('report.dailySpendable')} ${formatMoney(spendableBudget)}</div>` : ''}
             ${planDueVirtual > 0 ? `<div class="text-xs text-muted mt-4">${__('plan.occupiedRow')} ${formatMoney(planDueVirtual)}</div>` : ''}
           </div>
@@ -231,15 +237,16 @@ function renderReport() {
             <tfoot>
               <tr style="border-top:2px solid var(--border);font-weight:700">
                 <td style="padding:8px 4px">${__('report.total')}</td>
-                <td style="text-align:right;padding:8px 4px">${budget > 0 ? formatMoney(budget) : '—'}</td>
+                <td style="text-align:right;padding:8px 4px">${budget > 0 && !isRolling ? formatMoney(budget) : '—'}</td>
                 <td style="text-align:right;padding:8px 4px;color:var(--primary)">${formatMoney(monthTotal)}</td>
                 <td style="text-align:right;padding:8px 4px">100%</td>
-                <td style="text-align:right;padding:8px 4px;color:${budget - monthTotal >= 0 ? 'var(--success)' : 'var(--danger)'}">${formatMoney(budget - monthTotal)}</td>
-                <td style="text-align:center;padding:8px 4px">${budget > 0 ? (monthTotal <= budget ? '✅' : '⚠️') : '—'}</td>
+                <td style="text-align:right;padding:8px 4px;color:${isRolling ? 'var(--text-muted)' : (budget - monthTotal >= 0 ? 'var(--success)' : 'var(--danger)')}">${isRolling ? '—' : formatMoney(budget - monthTotal)}</td>
+                <td style="text-align:center;padding:8px 4px">${budget > 0 && !isRolling ? (monthTotal <= budget ? '✅' : '⚠️') : '—'}</td>
               </tr>
             </tfoot>
           </table>
         </div>
+        ${isRolling ? `<div class="text-xs text-muted mt-4">${__('report.rollingBudgetNote')}</div>` : ''}
       </div>
 
       <!-- Daily trend sparkline -->
@@ -270,7 +277,7 @@ function renderReport() {
           ${budget > 0 ? `
             <p>${__('report.predictionIncome', year, mon, formatMoney(budget))}${totalBills > 0 ? ' ' + __('report.predictionBillsDetail', formatMoney(totalBills), formatMoney(netDisposable)) : ''}</p>
             ${targetAmount > 0 ? `<p>${__('report.predictionSavingsTarget', formatMoney(targetAmount), formatMoney(spendableBudget))}</p>` : ''}
-            <p>${__('report.predictionSpentSoFar', formatMoney(monthTotal), formatMoney(dailyAvg))}${avgExcludedNote}</p>
+            <p>${__(isRolling ? 'report.predictionSpentRolling' : 'report.predictionSpentSoFar', formatMoney(monthTotal), formatMoney(dailyAvg))}${avgExcludedNote}</p>
             <p>${savingsPred >= 0
               ? __('report.predictionPositive', formatMoney(savingsPred))
               : __('report.predictionNegative', formatMoney(Math.abs(savingsPred)))}
@@ -284,7 +291,7 @@ function renderReport() {
 
   // Draw rings and sparkline
   setTimeout(() => {
-    const budgetPct = budget > 0 ? monthTotal / budget : 0;   // the same ratio the text under the ring prints
+    const budgetPct = budget > 0 ? calMonthTotal / budget : 0;   // the same ratio the text under the ring prints
     drawRing('reportBudgetRing', Math.min(budgetPct, 1), budgetPct > 1 ? '#EF4444' : '#6366F1',
       (budgetPct * 100).toFixed(0) + '%', '#EF4444');
     const savingsPct = targetAmount > 0 ? Math.max(0, Math.min(savingsPred / targetAmount, 1)) : 0;
@@ -314,6 +321,8 @@ function printReport() {
   // === I18N ENTRIES ===
   addI18nEntries({
     'report.selectPeriod': { zh: '统计周期', en: 'Period' },
+    'report.ringMonthNote': { zh: '这个圆环按「本月」算（月收入是按月设的），不受「近30天」影响', en: 'This ring is for the current month (income is set per month), not the last 30 days' },
+    'report.rollingBudgetNote': { zh: '「近30天」下不和预算比：预算和月收入都是按自然月设的，30 天的花费跟它们比不公平。想看预算对比，请到设置里切回「本月」，或看总览的「预算进度」。', en: 'Budgets are not compared in the Last 30 Days view: budgets and monthly income are set per calendar month, so a 30-day total would not be a fair match. Switch back to This Month in Settings, or see Budget Progress on the Overview.' },
     'report.selectMonth': { zh: '选择月份', en: 'Select Month' },
     'report.printReport': { zh: '🖨️ 打印报告', en: '🖨️ Print Report' },
     'report.monthlyIncome': { zh: '月收入', en: 'Monthly Income' },
@@ -348,6 +357,7 @@ function printReport() {
     'report.predictionIncome': { zh: '📅 {0}年{1}月收入为 <strong>{2}</strong>。', en: '📅 Income for {0}/{1} is <strong>{2}</strong>.' },
     'report.predictionBillsDetail': { zh: '账单合计 <strong>{0}</strong>，净收入 <strong>{1}</strong>。', en: 'Bills <strong>{0}</strong>, net income <strong>{1}</strong>.' },
     'report.predictionSavingsTarget': { zh: '🎯 储蓄目标 <strong>{0}</strong>，日常可用 <strong>{1}</strong>。', en: '🎯 Savings target <strong>{0}</strong>, spendable <strong>{1}</strong>.' },
+    'report.predictionSpentRolling': { zh: '📊 近30天已消费 <strong>{0}</strong>，日均 {1}。', en: '📊 Spent in the last 30 days <strong>{0}</strong>, daily avg {1}.' },
     'report.predictionSpentSoFar': { zh: '📊 本月至今已消费 <strong>{0}</strong>，日均 {1}。', en: '📊 Spent so far <strong>{0}</strong>, daily avg {1}.' },
     'report.avgExcludesLarge': { zh: '（日均不含 {0} 笔标记为「不计日均」的大额，共 {1}）', en: '(Daily avg leaves out {0} large item(s) flagged "exclude from daily avg", {1} in total.)' },
     'report.predictionPositive': { zh: '📈 如果维持当前消费习惯，预计月末可存 <strong style="color:var(--success)">{0}</strong>。', en: '📈 At this rate, est. to save <strong style="color:var(--success)">{0}</strong> by month end.' },

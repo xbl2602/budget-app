@@ -83,7 +83,7 @@ bash build.sh   # 将 src/ 下所有文件拼合为根目录的 index.html
 | `uuid()` | `function` | 生成唯一 ID |
 | `getMonthKey(dateStr)` | `function` | 从日期提取 `YYYY-MM` |
 | `getStatsRange()` | `function` | 获取统计范围模式（'month'/'rolling30'） |
-| `getPeriodDateRange()` | `function` | 获取当前统计范围的起止日期/天数/标签 |
+| `getPeriodDateRange()` | `function` | 获取当前统计范围：`start`/`end`（**整天**：起点当天 00:00、终点当天 23:59:59.999）、`startKey`/`endKey`（同两天的 `YYYY-MM-DD`）、天数、标签。近 30 天 = 今天往前 30 个整天，`daysPassed` 恒为 30。**按日期键（`inDayRange`）匹配记录，不要再拿时间戳和"此刻"比**——旧窗口是"29 天前的此刻 → 此刻"，第一天更早的、今天更晚的记录被丢。回归网：`tests/rolling30-test.js` |
 
 ---
 
@@ -286,7 +286,7 @@ bash build.sh   # 将 src/ 下所有文件拼合为根目录的 index.html
 | `splitOthersOf(records)` / `_othersShareOfBill(billId)` | **从一份记录清单求和时，要扣的"他人份额"只能是这份清单里那些记录对应账单的份额**（每张账单只算一次，且不超过记录本身）。`getSplitOthers(month)` 是整月总数，不能拿去扣一个子集——以前日常日均 / 预测 / 假设分析都这么扣，账单类或"不计日均"的分摊把别的记录扣成了偏低甚至负数 |
 | `isPaceRecord(r)` | 这条记录是否决定"日常节奏"：不是账单、不是信用卡分期、没标"不计日均"。其余的是已发生 / 固定的金额，按原价计入，不往后外推 |
 | `getPredictedBreakdownVariable(month)` | 去账单口径的预测拆分（大额 + 日常） |
-| `getPeriodPredictedBreakdown()` / `getPeriodPredictedBreakdownVariable()` / `getPeriodVariablePredictedTrend()` | 近 30 天的同口径拆分 |
+| `getPeriodPredictedBreakdown()` / `getPeriodPredictedBreakdownVariable()` / `getPeriodVariablePredictedTrend()` | 近 30 天的同口径拆分。`getPeriodUnpaidPlannedBills()` = 当月计划账单 − **当月**已付（不是窗口里的已付：窗口跨到上个月，上月房租会抵掉本月没付的）。`getPeriodDailyAverageVariable()` 是 `getDailyAverageVariable` 的近 30 天孪生（关掉「含固定账单」时用）。`getPeriodDailyTotals()` 铺满窗口里每一天（没消费的是 0） |
 | `getSavingsPrediction(month)` | 预算 - 预测（未扣未付账单、未扣大额计划，只给 `getSavingsForecast` 用） |
 | `getSavingsForecast(month)` | **各页储蓄预测的唯一出口**：`{unpaidBills, surplus 预计结余, planReserved, free 预计储蓄}`。`surplus` = 收入 − 预测月末支出 − 未付账单（可为负）；`free` = `surplus` − 存 / 还类计划拿走的部分（`PlanMath.afterPlans`），储蓄目标、目标环、目标达成率都拿 `free` 比，与计划中心的「预计储蓄」是同一个数。无大额计划时两者相等 |
 | `getRemainingDailyLimit(month)` | 剩余日限额 |
@@ -1090,6 +1090,7 @@ for t in tests/*.js; do node "$t"; done
 | `tests/whatif-adjustment-test.js` | 假设分析：父分类上的 `±RM/天` / 设日均值 / 固定剩余总额按**整个分类**生效而不是每个叶子各一次；子分类优先、0 的下限作用于整体、按日均占比分摊、三层分类（固定时钟：剩 18 天） |
 | `tests/savings-forecast-test.js` | 储蓄 / 预测口径（固定时钟 10-13）：预计结余 vs 预计储蓄（计划吃光结余时总览目标环 = 计划中心 = 0；够付 / 超支 / 信用卡分期不重复扣 / 多计划按截止日先后）；预测里已付账单不外推（含过去月份、近 30 天孪生、三项之和 = 预测数）；统计页本月还剩扣未付账单；近 30 天下统计 / 报告储蓄预测仍是当月口径；假设分析按各自结余重算瀑布；标题 / 公式措辞。7 个变异逐一验证会失败 |
 | `tests/bill-toggle-test.js` | 「含固定账单」开关（含真点开关：矩形图 / 格子图 / 明细表随勾选刷新；勾选后图表里的固定账单归在独立的父级大块「月账单」下、房租水电等是它的子项，设了金额没记流水的按已付算（取较大者），另列「大额计划本月预计金额（存 / 还）」，这些不计入总数、不生成流水）：固定 = 账单分类 或 信用卡分期流水；饼图 / 格子图 / 矩形图 / 总览前五分类勾选含账单、取消去掉；日常可花预算扣分期、「剩余日常」不变；对账只看账单分类；模拟器仍按原口径（固定时钟） |
+| `tests/rolling30-test.js` | 「近 30 天」范围（固定时钟 11-04，00:10 / 14:30 / 23:50 各跑一遍）：窗口按整天（第一天一大早、今天深夜都算，与流水页同一批）、日合计铺满 30 格、关掉含固定账单后日均不含账单、没付的账单不被上月房租抵掉、总览 / 报告的预算环与「本月还剩」按本月、近 30 天不拿 30 天花费比月度分类预算（报告 / Top5）、统计页最高消费日标签、帮助文字 |
 | `tests/daily-average-test.js` | 「日均」只有一个定义：报告页与总览 / 统计同值、滚动 30 天尊重「不计日均」、月度 × 已过天数 = 滚动 × 30（固定时钟） |
 | `tests/structure-fixes-test.js` | 分类颜色继承与自定义图标、分摊编辑器字段、饼图标签几何 |
 | `tests/changelog-test.js` | 版本公告：已读标记切片、提示条、左右箭头（只有一条时也渲染但禁用）、**弹窗不抢占**（`107d6e8` 回归网）、**月初结转提醒不吞掉公告**、手动浏览不写标记、注册表不变量（id 唯一 / date 降序 / 无空 items / 无超前版本号） |
