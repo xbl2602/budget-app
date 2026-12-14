@@ -161,6 +161,14 @@ const StatsEngine = {
     return { bills: b, billsUnpaid: u, instalments: i, large: l, normal: round2(predicted - b - u - i - l), predicted: predicted };
   },
 
+  // 结余: income − spent − planned bills still unpaid. The one definition the stats
+  // cards and the savings-trend chart both use, so a month reads the same in both.
+  getMonthBalance(month) {
+    const income = DataStore.getMonthlyIncome(month) || DataStore.getBudget(month) || 0;
+    const unpaid = Math.max(0, this.getSpendablePlan(month).totalBills - this.getBillSpendingActual(month));
+    return round2(income - (this.getMonthTotal(month) + unpaid));
+  },
+
   // Planned monthly bills not yet paid — the one definition every page uses.
   getUnpaidPlannedBills(month) {
     return Math.max(0, DataStore.getBillTotal(month) - this.getBillSpendingActual(month));
@@ -674,11 +682,14 @@ const StatsEngine = {
     return { income, totalBills, netDisposable, baseAmount, targetAmount, planDueVirtual, planDueCredit, spendableBudget };
   },
 
-  getMonthlyTotals(numMonths = 6) {
+  // The `numMonths` months ending at `endMonth` ('YYYY-MM'; default: this month).
+  getMonthlyTotals(numMonths = 6, endMonth) {
     const result = [];
     const now = new Date();
+    let endY = now.getFullYear(), endM = now.getMonth();
+    if (/^\d{4}-\d{2}$/.test(endMonth || '')) { endY = parseInt(endMonth.slice(0, 4), 10); endM = parseInt(endMonth.slice(5, 7), 10) - 1; }
     for (let i = numMonths - 1; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const d = new Date(endY, endM - i, 1);
       const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
       const total = this.getMonthTotal(key);
       const income = this.getMonthIncome(key);

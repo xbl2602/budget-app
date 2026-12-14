@@ -1,4 +1,4 @@
-# 记账软件 · Budget App v3.8.1
+# 记账软件 · Budget App v3.9.0
 
 > Personal Budget Tracker — Zero-dependency single-page HTML app. Fully offline, runs entirely in your browser.
 
@@ -123,6 +123,13 @@ Dark/light mode toggle, monthly budget configuration, 2-mode savings target (fix
 ### 📱 手机版 Mobile Companion
 轻量级手机专用版本 `money-wise-mobile.html`，支持完整的记账增删改查、分类管理、JSON 导入导出。
 适合在手机上快速记录，导出 JSON 后在主应用导入。单 HTML 文件，零依赖。
+
+### v3.9.0 统计页：看过去的月份终于说得通了（中版本，带公告）
+
+- **🗓️ 三种月份各按各的显示**：新增 `getMonthPhase(month)`（past / current / future）。已结束的月份不再有「预测月总支出」「预测储蓄」「本月还剩」「预计月末储蓄」，改为「2026年11月总支出」「月收入」「2026年11月结余」（收入 − 已花 − 没付的账单）；还没开始的月份只显示已记支出、计划账单、收入、预计结余，并隐藏日均、预测、热力图。
+- **🏷️ 标题带月份**：不再在看 11 月时写「本月」；月度分类对比图的标题和图例写成「2026年11月 vs 2026年10月」，当前月仍是「本月 vs 上月」并提示只算到今天。
+- **📈 趋势图跟着所选月份**：近 6 个月趋势和储蓄趋势以所选月份为终点，所选月加粗，进行中的月份标「进行中」；储蓄趋势改用 `getMonthBalance`，与卡片结余同一算法。
+- **🧹 其它**：本月最后一天不再出现「÷ 0 天」；「近30天」在看其他月份时提示只对本月生效；标签分布的月份下拉保留超出近 12 个月的选择。新增 `tests/stats-month-phase-test.js`。
 
 ### v3.8.1 「近30天」统计范围修复（小版本，无公告）
 

@@ -1079,9 +1079,11 @@ function drawCompareBarChart(canvasId, month) {
   ctx.fillStyle = '#6366F1';
   ctx.font = 'bold 9px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText('🔵 ' + __('stats.thisMonth'), padding.left, 12);
+  const legend = compareLabels(month);
+  const curText = '🔵 ' + legend.cur;
+  ctx.fillText(curText, padding.left, 12);
   ctx.fillStyle = '#10B981';
-  ctx.fillText('🟢 ' + __('stats.lastMonth'), padding.left + 80, 12);
+  ctx.fillText('🟢 ' + legend.prev, padding.left + Math.max(80, ctx.measureText(curText).width + 16), 12);
 }
 /* ============================================================
    BILL TOGGLE — Include/Exclude Bills from Charts
@@ -1142,6 +1144,21 @@ function isBillToggleChecked(chartId) {
   const stored = localStorage.getItem('chartBillToggle_' + chartId);
   return stored !== null ? stored === '1' : true;
 }
+// 'YYYY-MM' → "2026年11月" (en: 11/2026); '' for anything that is not a month.
+function monthLabelOf(m) {
+  if (!/^\d{4}-\d{2}$/.test(m || '')) return '';
+  return __('constants.yearMonth', m.slice(0, 4), parseInt(m.slice(5, 7), 10));
+}
+function prevMonthKey(m) {
+  const y = parseInt(m.slice(0, 4), 10), mo = parseInt(m.slice(5, 7), 10);
+  return mo > 1 ? y + '-' + String(mo - 1).padStart(2, '0') : (y - 1) + '-12';
+}
+// What to call the two sides of the month-vs-month chart: 本月 / 上月 only while the
+// month is the one under way; for any other month, the months' own names.
+function compareLabels(month) {
+  if (getMonthPhase(month) === 'current') return { cur: __('stats.thisMonth'), prev: __('stats.lastMonth') };
+  return { cur: monthLabelOf(month), prev: monthLabelOf(prevMonthKey(month)) };
+}
 function renderStats() {
   console.log('[renderStats] rendering for month:', statsMonth, 'custom:', statsStartDate, statsEndDate);
   const el = document.getElementById('page-stats');
@@ -1160,6 +1177,9 @@ function renderStats() {
   // Cash-flow reading, not the daily-average trend — matches the overview card (A-1).
   const predicted = isRolling ? StatsEngine.getPeriodPredictedMonthEndTotal() : StatsEngine.getPredictedMonthEndTotal(statsMonth);
   const budget = DataStore.getMonthlyIncome(statsMonth) || DataStore.getBudget(statsMonth);
+  // The two 6-month charts end at the month being viewed, not at today.
+  const trendRangeLabel = (!useCustomRange() && getMonthPhase(statsMonth) !== 'current')
+    ? __('stats.last6MonthsTo', monthLabelOf(statsMonth)) : __('stats.last6Months');
 
   // Spendable budget for stats page — shared chain, instalment plans included
   const spStats = StatsEngine.getSpendablePlan(statsMonth);
@@ -1192,6 +1212,19 @@ function renderStats() {
   })();
 
   const isCustom = useCustomRange();
+  // Month phase: a finished month shows final results (no forecast, no "days left");
+  // a month that has not begun shows only what is planned. Titles name the month
+  // instead of saying "this month" over some other month's numbers.
+  const phase = isCustom ? 'custom' : getMonthPhase(statsMonth);
+  const isPast = phase === 'past';
+  const isFuture = phase === 'future';
+  const mLabel = isCustom ? '' : monthLabelOf(statsMonth);
+  const monthBalance = StatsEngine.getMonthBalance(statsMonth);
+  const totalTitle = isCustom ? __('stats.rangeTotal')
+    : isRolling ? __('stats.rollingTotal')
+    : isPast ? __('stats.pastTotal', mLabel)
+    : isFuture ? __('stats.futureSpent', mLabel)
+    : __('stats.monthTotal');
   const rangeTotal = isCustom ? StatsEngine.getCustomRangeTotals(statsStartDate, statsEndDate) : null;
   // Bills still unpaid are not savings: same definition as the overview's 本月还剩
   // (commit 596e6ca: "所有储蓄预测/当前已存均扣除未付计划账单")
@@ -1245,12 +1278,17 @@ function renderStats() {
         </div>
       </div>
 
-
+    ${isFuture ? `<div class="card mb-16" style="border-left:4px solid var(--primary)">🗓️ ${__('stats.futureNotice', mLabel)}</div>` : ''}
+    ${!isCustom && !isRolling && phase !== 'current' && getStatsRange() === 'rolling30' ? `<div class="text-xs text-muted mb-16">${__('stats.rollingOnlyNow')}</div>` : ''}
 
     <!-- Stats cards row 1: Core summary -->
     <div class="grid-4 mb-16">
-      <div class="card"><div class="card-title">${isCustom ? __('stats.rangeTotal') : (isRolling ? __('stats.rollingTotal') : __('stats.monthTotal'))}</div><div class="text-xl font-bold" style="color:var(--primary)">${formatMoney(isCustom ? rangeTotal.total : monthTotal)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.monthTotalBreakdownPrefix')}${__('stats.daily')} ${formatMoney(monthTotal - (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)))} · ${__('stats.bills')} ${formatMoney(isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth))}</div>` : ''}</div>
-      <div class="card"><div class="card-title">${isCustom ? __('stats.recordCount') : __('stats.dailyAvg')}</div><div class="text-xl font-bold">${isCustom ? rangeTotal.count : formatMoney(dailyAvg)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.dailyAvgDaily')} ${formatMoney(isRolling ? StatsEngine.getPeriodDailyAverageVariable() : StatsEngine.getDailyAverageVariable(statsMonth))}</div>` : ''}</div>
+      <div class="card"><div class="card-title">${totalTitle}</div><div class="text-xl font-bold" style="color:var(--primary)">${formatMoney(isCustom ? rangeTotal.total : monthTotal)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.monthTotalBreakdownPrefix')}${__('stats.daily')} ${formatMoney(monthTotal - (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)))} · ${__('stats.bills')} ${formatMoney(isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth))}</div>` : ''}</div>
+      ${isFuture ? `<div class="card"><div class="card-title">${__('stats.plannedBills')}</div><div class="text-xl font-bold">${formatMoney(totalBillsStats)}</div></div>` : `<div class="card"><div class="card-title">${isCustom ? __('stats.recordCount') : __('stats.dailyAvg')}</div><div class="text-xl font-bold">${isCustom ? rangeTotal.count : formatMoney(dailyAvg)}</div>${!isCustom && (isRolling ? StatsEngine.getPeriodFixedSpending() : StatsEngine.getFixedSpendingActual(statsMonth)) > 0 ? `<div class="text-xs text-muted mt-4">${__('stats.dailyAvgDaily')} ${formatMoney(isRolling ? StatsEngine.getPeriodDailyAverageVariable() : StatsEngine.getDailyAverageVariable(statsMonth))}</div>` : ''}</div>`}
+      ${isPast || isFuture ? `
+      <div class="card"><div class="card-title">${__('stats.monthlyIncome')}</div><div class="text-xl font-bold">${budget ? formatMoney(budget) : __('stats.notSet')}</div>${totalBillsStats > 0 && isPast ? `<div class="text-xs text-muted mt-4">${__('stats.netIncome')} ${formatMoney(netDisposableStats)}</div>` : ''}</div>
+      <div class="card"><div class="card-title">${isPast ? __('stats.pastBalance', mLabel) : __('stats.futureBalance')}</div><div class="text-xl font-bold" style="color:${budget > 0 ? (monthBalance >= 0 ? 'var(--success)' : 'var(--danger)') : 'var(--text-muted)'}">${budget > 0 ? formatMoney(monthBalance) : '—'}</div><div class="text-xs text-muted mt-4">${__('stats.pastBalanceHint')}</div>${budget > 0 && planReservedStats > 0 ? `<div class="text-xs text-muted" style="margin-top:2px" title="${__('plan.afterPlansHint')}">${__('plan.afterPlansRow', formatMoney(savingsFc.surplus), formatMoney(planReservedStats))}</div>` : ''}</div>
+      ` : `
       <div class="card"><div class="card-title">${isRolling ? __('stats.predictedRolling') : __('stats.predicted')}</div><div class="text-xl font-bold">${formatMoney(predicted)}</div>${(() => {
         if (isCustom) return '';
         try {
@@ -1260,6 +1298,7 @@ function renderStats() {
         } catch (e) { return ''; }
       })()}</div>
       <div class="card"><div class="card-title">${__('stats.savingsPrediction')}</div><div class="text-xl font-bold" style="color:${budget > 0 ? (savingsPred >= 0 ? 'var(--success)' : 'var(--danger)') : 'var(--text-muted)'}">${budget > 0 ? formatMoney(savingsPred) : '—'}</div></div>
+      `}
     </div>
 
     <!-- Recorded cash flow: what actually came in against what went out.
@@ -1267,14 +1306,14 @@ function renderStats() {
          feature sees exactly the stats page it saw before. -->
     ${recordedIncomeTotal > 0 ? `
     <div class="card mb-16">
-      <div class="card-title">💰 ${isCustom ? __('stats.flow.title.custom') : isRolling ? __('stats.flow.title.rolling') : __('stats.flow.title.monthly')}</div>
+      <div class="card-title">💰 ${isCustom ? __('stats.flow.title.custom') : isRolling ? __('stats.flow.title.rolling') : (phase === 'current' ? __('stats.flow.title.monthly') : __('stats.flow.title.month', mLabel))}</div>
       <div class="grid-3" style="margin-bottom:8px">
         <div>
           <div class="text-xs text-secondary">${__('stats.flow.income')}</div>
           <div class="text-lg font-bold" style="color:var(--success)">${formatMoney(recordedIncomeTotal)}</div>
         </div>
         <div>
-          <div class="text-xs text-secondary">${isCustom ? __('stats.rangeTotal') : (isRolling ? __('stats.rollingTotal') : __('stats.monthTotal'))}</div>
+          <div class="text-xs text-secondary">${totalTitle}</div>
           <div class="text-lg font-bold" style="color:var(--danger)">${formatMoney(isCustom ? rangeTotal.total : monthTotal)}</div>
         </div>
         <div>
@@ -1330,7 +1369,7 @@ function renderStats() {
     ` : ''}
 
     <!-- Savings prediction card (stats) -->
-    ${!isCustom ? `
+    ${phase === 'current' ? `
       <div class="card mb-16">
         <div class="card-title">💵 ${__('stats.savingsEstimate')}</div>
         <div class="grid-4" style="margin-bottom:8px">
@@ -1367,6 +1406,7 @@ function renderStats() {
             const varSpending = StatsEngine.getVariableSpending(statsMonth);
             const remainingDaily = spendableBudgetStats - varSpending;
             const remainingDailyPerDay = remainingDays > 0 ? Math.max(0, remainingDaily / remainingDays) : 0;
+            if (remainingDays <= 0) return `<div class="text-xs text-muted mt-4">${__('stats.lastDayNote', formatMoney(Math.max(0, remainingTotal)))}</div>`;
             return `
             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:4px">
             <div style="flex:1;min-width:140px;padding:6px 10px;border-radius:8px;background:var(--card-bg);border:1px solid var(--border)">
@@ -1390,7 +1430,7 @@ function renderStats() {
 
     <!-- Calendar Heatmap + Pie Chart (side by side) -->
     <div class="grid-2 mb-16">
-      ${!isCustom ? `
+      ${!isCustom && !isFuture ? `
       <div class="card" id="heatmapCard">
         <div class="card-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span>📅 ${__('stats.heatmap.cardTitle')}</span>
@@ -1451,6 +1491,9 @@ function renderStats() {
                 var label = d.getFullYear() + __('stats.year') + (d.getMonth()+1) + __('stats.month');
                 opts += '<option value="' + val + '"' + (waffleSelectedMonth === val ? ' selected' : '') + '>' + label + '</option>';
               }
+              if (waffleSelectedMonth && opts.indexOf('value="' + waffleSelectedMonth + '"') < 0) {
+                opts += '<option value="' + waffleSelectedMonth + '" selected>' + escHtml(monthLabelOf(waffleSelectedMonth)) + '</option>';
+              }
               return opts;
             }()}
           </select>
@@ -1474,22 +1517,23 @@ function renderStats() {
     ${showMonthCompare && !isCustom ? `
     <div class="card mb-16">
       <div class="card-title" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-        <span>📊 ${__('stats.monthCompare.title')}</span>
-        <span class="text-xs text-muted">🔵 ${__('stats.thisMonth')} &nbsp;|&nbsp; 🟢 ${__('stats.lastMonth')}</span>
+        <span>📊 ${phase === 'current' ? __('stats.monthCompare.title') : __('stats.monthCompare.titleN', compareLabels(statsMonth).cur, compareLabels(statsMonth).prev)}</span>
+        <span class="text-xs text-muted">🔵 ${compareLabels(statsMonth).cur} &nbsp;|&nbsp; 🟢 ${compareLabels(statsMonth).prev}</span>
       </div>
+      ${phase === 'current' ? `<div class="text-xs text-muted">${__('stats.monthCompare.partial')}</div>` : ''}
       <canvas id="compareChart" width="600" height="280" style="width:100%;height:230px"></canvas>
       <button class="btn btn-ghost btn-sm mt-8" onclick="downloadChart('compareChart')">📥 ${__('stats.downloadPNG')}</button>
     </div>
     ` : ''}
 
     <div class="card mb-16">
-      <div class="card-title">${__('stats.monthlyTrend')} (${__('stats.last6Months')})</div>
+      <div class="card-title">${__('stats.monthlyTrend')} (${trendRangeLabel})</div>
       <canvas id="monthlyChart" width="600" height="250" style="width:100%;height:200px"></canvas>
       <button class="btn btn-ghost btn-sm mt-8" onclick="downloadChart('monthlyChart')">📥 ${__('stats.downloadPNG')}</button>
     </div>
 
     <div class="card mb-16">
-      <div class="card-title">${__('stats.savingsTrend')} (${__('stats.last6Months')})</div>
+      <div class="card-title">${__('stats.savingsTrend')} (${trendRangeLabel})</div>
       <canvas id="savingsChart" width="600" height="250" style="width:100%;height:200px"></canvas>
       <button class="btn btn-ghost btn-sm mt-8" onclick="downloadChart('savingsChart')">📥 ${__('stats.downloadPNG')}</button>
     </div>
@@ -1503,8 +1547,8 @@ function renderStats() {
     // Category detail table (hierarchy levels) — right after the chart
     renderPieDetailTable();
     drawLineChart('lineChart', statsMonth, sD, eD);
-    drawMonthlyChart('monthlyChart');
-    drawSavingsChart('savingsChart');
+    drawMonthlyChart('monthlyChart', isCustom ? '' : statsMonth);
+    drawSavingsChart('savingsChart', isCustom ? '' : statsMonth);
     drawWaffleChart('waffleChart', records);
     syncPieDrillBar();
     // Update budget progress card
@@ -2338,7 +2382,7 @@ function drawBarChart(canvasId, month, startDate, endDate) {
     }
   };
 }
-function drawMonthlyChart(canvasId) {
+function drawMonthlyChart(canvasId, selMonth) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const tc = getThemeColors();
@@ -2354,7 +2398,7 @@ function drawMonthlyChart(canvasId) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const data = StatsEngine.getMonthlyTotals(6);
+  const data = StatsEngine.getMonthlyTotals(6, selMonth);
   if (!data.length || data.every(d => d.total === 0)) {
     ctx.fillStyle = tc.textMuted;
     ctx.font = '14px sans-serif';
@@ -2392,8 +2436,10 @@ function drawMonthlyChart(canvasId) {
     x: padding.left + (i / (data.length - 1)) * plotW,
     y: padding.top + plotH - (d.total / maxVal) * plotH,
     total: d.total,
-    label: d.month.slice(5, 7) + __('stats.month')
+    label: d.month.slice(5, 7) + __('stats.month'),
+    month: d.month
   }));
+  const nowKey = getMonthKey(new Date().toISOString());
 
   // Fill area
   ctx.beginPath();
@@ -2446,18 +2492,24 @@ function drawMonthlyChart(canvasId) {
   // Dots + labels
   points.forEach((p, i) => {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, !!selMonth && p.month === selMonth ? 6 : 4, 0, Math.PI * 2);
     ctx.fillStyle = '#6366F1';
     ctx.fill();
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // X label
-    ctx.fillStyle = tc.text;
-    ctx.font = '10px sans-serif';
+    // X label — the month being viewed is picked out; a month still under way says so
+    const picked = !!selMonth && p.month === selMonth;
+    ctx.fillStyle = picked ? '#6366F1' : tc.text;
+    ctx.font = (picked ? 'bold ' : '') + '10px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(p.label, p.x, h - 8);
+    if (p.month === nowKey) {
+      ctx.fillStyle = tc.textMuted;
+      ctx.font = '8px sans-serif';
+      ctx.fillText(__('stats.inProgress'), p.x, h - 20);
+    }
 
     // Value above dot
     ctx.fillStyle = tc.textSecondary;
@@ -2465,7 +2517,7 @@ function drawMonthlyChart(canvasId) {
     ctx.fillText(formatMoney(p.total), p.x, p.y - 10);
   });
 }
-function drawSavingsChart(canvasId) {
+function drawSavingsChart(canvasId, selMonth) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
   const tc = getThemeColors();
@@ -2481,7 +2533,7 @@ function drawSavingsChart(canvasId) {
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const months = StatsEngine.getMonthlyTotals(6);
+  const months = StatsEngine.getMonthlyTotals(6, selMonth);
   if (!months.length) {
     ctx.fillStyle = tc.textMuted;
     ctx.font = '14px sans-serif';
@@ -2491,10 +2543,13 @@ function drawSavingsChart(canvasId) {
   }
 
   // Compute savings for each month (budget - spending)
+  // Same figure as the 结余 on the cards above (income − spent − unpaid planned bills),
+  // so a month reads the same here as it does there.
   const savings = months.map(m => {
-    const b = DataStore.getBudget(m.month);
-    return { ...m, savings: b ? b - m.total : 0 };
+    const b = DataStore.getMonthlyIncome(m.month) || DataStore.getBudget(m.month);
+    return { ...m, savings: b ? StatsEngine.getMonthBalance(m.month) : 0 };
   });
+  const nowKey = getMonthKey(new Date().toISOString());
 
   const maxVal = Math.max(...savings.map(s => Math.max(s.savings, 0)), 0.01);
   const minVal = Math.min(...savings.map(s => s.savings), 0);
@@ -2539,10 +2594,16 @@ function drawSavingsChart(canvasId) {
     ctx.fill();
 
     // Month label
-    ctx.fillStyle = tc.text;
-    ctx.font = '10px sans-serif';
+    const picked = !!selMonth && s.month === selMonth;
+    ctx.fillStyle = picked ? '#6366F1' : tc.text;
+    ctx.font = (picked ? 'bold ' : '') + '10px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(s.month.slice(5, 7) + __('stats.month'), x + barW/2, h - 8);
+    if (s.month === nowKey) {
+      ctx.fillStyle = tc.textMuted;
+      ctx.font = '8px sans-serif';
+      ctx.fillText(__('stats.inProgress'), x + barW/2, h - 20);
+    }
 
     // Value label
     ctx.fillStyle = isPositive ? '#10B981' : '#EF4444';
@@ -3382,6 +3443,20 @@ addI18nEntries({
   'stats.category': { zh: '分类', en: 'Category' },
   'stats.amount': { zh: '金额', en: 'Amount' },
   'stats.percentage': { zh: '占比', en: 'Percentage' },
+  'stats.pastTotal': { zh: '{0}总支出', en: 'Total spent, {0}' },
+  'stats.futureSpent': { zh: '{0}已记支出', en: 'Spent so far, {0}' },
+  'stats.plannedBills': { zh: '计划账单', en: 'Planned bills' },
+  'stats.pastBalance': { zh: '{0}结余', en: 'Left over, {0}' },
+  'stats.futureBalance': { zh: '预计结余', en: 'Expected left over' },
+  'stats.pastBalanceHint': { zh: '收入 − 已花 − 没付的账单', en: 'Income − spent − unpaid bills' },
+  'stats.futureNotice': { zh: '{0}还没开始，这里只显示已经计划好的内容。', en: '{0} has not started yet. Only what is already planned is shown.' },
+  'stats.rollingOnlyNow': { zh: '「近30天」只对本月生效，看其他月份时按整月显示。', en: '"Last 30 days" only applies to this month. Other months are shown as a whole month.' },
+  'stats.flow.title.month': { zh: '{0}实际收支', en: 'Cash Flow, {0}' },
+  'stats.monthCompare.titleN': { zh: '月度分类对比 — {0} vs {1}', en: 'Month comparison — {0} vs {1}' },
+  'stats.monthCompare.partial': { zh: '本月还没结束，只算到今天，所以本月会显得偏少。', en: 'This month is not over yet — it only counts up to today, so it looks smaller.' },
+  'stats.last6MonthsTo': { zh: '截至{0}的6个月', en: '6 months up to {0}' },
+  'stats.inProgress': { zh: '进行中', en: 'ongoing' },
+  'stats.lastDayNote': { zh: '今天是本月最后一天，还能花 {0}。', en: 'Today is the last day of the month. You can still spend {0}.' },
   'stats.thisMonth': { zh: '本月', en: 'This month' },
   'stats.lastMonth': { zh: '上月', en: 'Last month' },
   'stats.billToggle.includeBills': { zh: '含固定账单', en: 'Incl. fixed bills' },

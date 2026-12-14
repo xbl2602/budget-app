@@ -56,6 +56,17 @@ const PRIORITY = 9;          // yields to sync conflicts (1), plan due (2), roll
    25-page-guides.js) so a runtime locale switch is picked up. */
 const CHANGELOG = [
   {
+    id: '2026-12-14',
+    version: '3.9.0',
+    date: '2026-12-14',
+    title: 'changelog.a12.title',
+    items: [
+      { icon: '🗓️', text: 'changelog.a12.item1' },
+      { icon: '🏷️', text: 'changelog.a12.item2' },
+      { icon: '📈', text: 'changelog.a12.item3' }
+    ]
+  },
+  {
     id: '2026-11-04',
     version: '3.8.0',
     date: '2026-11-04',
@@ -403,6 +414,20 @@ function close() {
     'changelog.settingsHint': { zh: '随时回看历次更新内容', en: 'Browse every past update' },
     'changelog.banner.multi': { zh: '你错过了多个版本！', en: "You've missed several versions!" },
     'changelog.banner.same': { zh: '你错过了 {0} 次更新 · v{1}', en: "You've missed {0} updates · v{1}" },
+
+    'changelog.a12.title': { zh: '统计页看过去的月份，数字终于对得上了', en: 'The Stats page now makes sense for past months' },
+    'changelog.a12.item1': {
+      zh: '<strong>看已经过去的月份，不再出现“预测”。</strong>那个月已经结束了，只显示最后的结果：花了多少、收入多少、还剩多少。还没开始的月份，只显示你已经计划好的内容。',
+      en: '<strong>Past months no longer show a "forecast".</strong> That month is over, so you only see the final result: what you spent, what came in and what was left. A month that has not started only shows what you have planned.'
+    },
+    'changelog.a12.item2': {
+      zh: '<strong>标题写明是哪个月。</strong>比如看 11 月，会写“2026年11月总支出”，不再写“本月”；月份对比图也写成“11月 vs 10月”。',
+      en: '<strong>Titles name the month.</strong> When you look at November, you see "Total spent, November" instead of "this month", and the month comparison says "Nov vs Oct".'
+    },
+    'changelog.a12.item3': {
+      zh: '<strong>下面两张 6 个月的图，会以你选的月份为最后一格</strong>，选中的月份会加粗；还没结束的月份会标上“进行中”。',
+      en: '<strong>The two 6-month charts now end at the month you picked</strong>, and that month is shown in bold. A month that is not over yet is marked "ongoing".'
+    },
 
     'changelog.a11.title': { zh: '金额框可以直接算数了', en: 'Amount boxes can do the sum for you' },
     'changelog.a11.item1': {

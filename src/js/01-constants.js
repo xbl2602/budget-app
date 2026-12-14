@@ -14,7 +14,7 @@
 // docs/superpowers/specs/2026-09-28-changelog-announcement-design.md.
 // Do not confuse this with the cloud ledger's monotonic integer `version` in
 // 28-cloud-sync.js — that is a different concept in a different IIFE.
-const APP_VERSION = '3.8.1';
+const APP_VERSION = '3.9.0';
 
 const COLORS = [
   '#6366F1','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#14B8A6',
@@ -155,6 +155,16 @@ function getMonthKey(dateStr) {
   return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
 }
 
+// Where a 'YYYY-MM' month sits relative to today: 'past' (over), 'current' (under
+// way) or 'future' (not begun). One definition for the stats page, so "forecast",
+// "days left" and "this month" wording are decided in one place instead of each
+// spot re-comparing against today.
+function getMonthPhase(month) {
+  const cur = getMonthKey(new Date().toISOString());
+  if (!month || month === cur) return 'current';
+  return month < cur ? 'past' : 'future';
+}
+
 function getStatsRange() {
   return localStorage.getItem('budgetStatsRange') || 'month';
 }
@@ -205,6 +215,7 @@ function getPeriodDateRange() {
 
   // === EXPORTS ===
   window.APP_VERSION = APP_VERSION;
+  window.getMonthPhase = getMonthPhase;
   window.COLORS = COLORS;
   window.DEFAULT_CATEGORIES = DEFAULT_CATEGORIES;
   window.DEFAULT_INCOME_CATEGORIES = DEFAULT_INCOME_CATEGORIES;
