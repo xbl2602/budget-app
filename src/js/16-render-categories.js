@@ -207,7 +207,7 @@ function mergeCategory(sourceId) {
     afterRender: syncMergeButton,
     // The confirm button is re-enabled by selectMergeTarget(); the cancel button
     // stays in the normal slot, so no separate action row is needed.
-    footer: '<button class="btn btn-primary btn-block" onclick="confirmMergeCategory()" id="mergeConfirmBtn" disabled>' + __('categories.merge.selectFirst') + '</button>'
+    footer: '<div class="cat-tree-footer"><button class="btn btn-primary btn-block" onclick="confirmMergeCategory()" id="mergeConfirmBtn" disabled>' + __('categories.merge.selectFirst') + '</button></div>'
   });
 }
 
@@ -245,6 +245,13 @@ function syncMergeButton() {
   if (!btn) return;
   const cat = _mergeTargetId ? DataStore.getCategory(_mergeTargetId) : null;
   btn.disabled = !cat;
+  // Show WHICH row is picked: without a mark in the list, a click looked like it did
+  // nothing (the only change was the button's text, below the fold of a long list).
+  document.querySelectorAll('#catTreeHost .cat-header.picked').forEach(h => h.classList.remove('picked'));
+  if (cat) {
+    const row = document.querySelector('#catTreeHost [data-catid="' + cat.id + '"] > .cat-header');
+    if (row) row.classList.add('picked');
+  }
   btn.textContent = cat
     ? __('categories.merge.mergeInto', cat.icon + ' ' + cat.name)
     : __('categories.merge.selectFirst');
@@ -293,8 +300,13 @@ function confirmMergeCategory() {
   const targetCat = DataStore.getCategory(targetId);
   if (!sourceCat || !targetCat) { showToast(__('categories.notFound'), 'error'); return; }
 
-  // Get all descendant IDs of source (including source)
-  const descIds = DataStore.getDescendantIds(sourceId);
+  // Whose records move to the target: with "move subcategories" the children stay
+  // alive under the target and keep their own records — only the source's own records
+  // are re-filed. Only when the children are deleted do their records follow too
+  // (otherwise they would point at a category that no longer exists).
+  const descIds = handleChildren === 'move'
+    ? [sourceId]
+    : DataStore.getDescendantIds(sourceId);
 
   // Update all records belonging to source or its descendants
   const records = DataStore.getRecords();

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://sfwnpwchujslqfnmdyxo.supabase.co; base-uri 'none'; form-action 'none';">
-  <title>记账软件 v3.9.1</title>
+  <title>记账软件 v3.9.2</title>
   <style>
 /* ===== CSS DESIGN SYSTEM ===== */
 :root {
@@ -753,6 +753,22 @@ body.modal-open {
 }
 .cat-tree .cat-header:hover {
   background: var(--bg);
+}
+.cat-tree .cat-header.picked {
+  background: rgba(99, 102, 241, 0.14);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.cat-tree .cat-header.picked .cat-name::after {
+  content: ' ✓';
+  color: var(--primary);
+}
+/* The confirm button stays in view at the bottom of the scrolling list */
+.cat-tree-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px;
+  background: var(--card-bg, #fff);
+  border-top: 1px solid var(--border);
 }
 .cat-tree .cat-children {
   border-left: 2px solid var(--border);
@@ -3535,7 +3551,7 @@ try{
 // docs/superpowers/specs/2026-09-28-changelog-announcement-design.md.
 // Do not confuse this with the cloud ledger's monotonic integer `version` in
 // 28-cloud-sync.js — that is a different concept in a different IIFE.
-const APP_VERSION = '3.9.1';
+const APP_VERSION = '3.9.2';
 
 const COLORS = [
   '#6366F1','#10B981','#F59E0B','#EF4444','#8B5CF6','#EC4899','#14B8A6',
@@ -13089,7 +13105,7 @@ function mergeCategory(sourceId) {
     afterRender: syncMergeButton,
     // The confirm button is re-enabled by selectMergeTarget(); the cancel button
     // stays in the normal slot, so no separate action row is needed.
-    footer: '<button class="btn btn-primary btn-block" onclick="confirmMergeCategory()" id="mergeConfirmBtn" disabled>' + __('categories.merge.selectFirst') + '</button>'
+    footer: '<div class="cat-tree-footer"><button class="btn btn-primary btn-block" onclick="confirmMergeCategory()" id="mergeConfirmBtn" disabled>' + __('categories.merge.selectFirst') + '</button></div>'
   });
 }
 
@@ -13127,6 +13143,13 @@ function syncMergeButton() {
   if (!btn) return;
   const cat = _mergeTargetId ? DataStore.getCategory(_mergeTargetId) : null;
   btn.disabled = !cat;
+  // Show WHICH row is picked: without a mark in the list, a click looked like it did
+  // nothing (the only change was the button's text, below the fold of a long list).
+  document.querySelectorAll('#catTreeHost .cat-header.picked').forEach(h => h.classList.remove('picked'));
+  if (cat) {
+    const row = document.querySelector('#catTreeHost [data-catid="' + cat.id + '"] > .cat-header');
+    if (row) row.classList.add('picked');
+  }
   btn.textContent = cat
     ? __('categories.merge.mergeInto', cat.icon + ' ' + cat.name)
     : __('categories.merge.selectFirst');
@@ -13175,8 +13198,13 @@ function confirmMergeCategory() {
   const targetCat = DataStore.getCategory(targetId);
   if (!sourceCat || !targetCat) { showToast(__('categories.notFound'), 'error'); return; }
 
-  // Get all descendant IDs of source (including source)
-  const descIds = DataStore.getDescendantIds(sourceId);
+  // Whose records move to the target: with "move subcategories" the children stay
+  // alive under the target and keep their own records — only the source's own records
+  // are re-filed. Only when the children are deleted do their records follow too
+  // (otherwise they would point at a category that no longer exists).
+  const descIds = handleChildren === 'move'
+    ? [sourceId]
+    : DataStore.getDescendantIds(sourceId);
 
   // Update all records belonging to source or its descendants
   const records = DataStore.getRecords();

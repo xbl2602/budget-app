@@ -28,6 +28,22 @@
 .cat-tree .cat-header:hover {
   background: var(--bg);
 }
+.cat-tree .cat-header.picked {
+  background: rgba(99, 102, 241, 0.14);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+.cat-tree .cat-header.picked .cat-name::after {
+  content: ' ✓';
+  color: var(--primary);
+}
+/* The confirm button stays in view at the bottom of the scrolling list */
+.cat-tree-footer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px;
+  background: var(--card-bg, #fff);
+  border-top: 1px solid var(--border);
+}
 .cat-tree .cat-children {
   border-left: 2px solid var(--border);
   margin-left: 18px;

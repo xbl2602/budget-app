@@ -1,4 +1,4 @@
-# 记账软件 · Budget App v3.9.1
+# 记账软件 · Budget App v3.9.2
 
 > Personal Budget Tracker — Zero-dependency single-page HTML app. Fully offline, runs entirely in your browser.
 
@@ -123,6 +123,11 @@ Dark/light mode toggle, monthly budget configuration, 2-mode savings target (fix
 ### 📱 手机版 Mobile Companion
 轻量级手机专用版本 `money-wise-mobile.html`，支持完整的记账增删改查、分类管理、JSON 导入导出。
 适合在手机上快速记录，导出 JSON 后在主应用导入。单 HTML 文件，零依赖。
+
+### v3.9.2 合并分类：选中的目标看得见（小版本，无公告）
+
+- 合并分类时，点中的目标行会高亮并带 ✓，确认按钮固定在列表底部，不用再往下滚才找得到
+- 选「子分类移到目标下」时，子分类名下的记录留在子分类里，不再被改成目标分类
 
 ### v3.9.1 月账单中心：往月和未来月也能看、能改（小版本，无公告）
 

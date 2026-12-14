@@ -123,6 +123,39 @@ setTimeout(() => {
     ok('（addCategory 不可用，跳过 M6）', true);
   }
 
+  section('M7 合并时选「子分类移到目标下」：子分类名下的记录跟着子分类，不被改成目标');
+  {
+    const food = DS.getExpenseRootCategories().find(c => DS.getChildren(c.id).length);
+    const kid = food && DS.getChildren(food.id)[0];
+    const tgt = DS.getExpenseRootCategories().find(c => c.id !== (food && food.id));
+    if (food && kid && tgt) {
+      const t = new Date().toISOString();
+      DS._data.records.push({ id: 'm7a', type: 'expense', amount: 5, categoryId: food.id, date: t, createdAt: t, updatedAt: t });
+      DS._data.records.push({ id: 'm7b', type: 'expense', amount: 6, categoryId: kid.id, date: t, createdAt: t, updatedAt: t });
+      openMerge(food.id);
+      click(row(tgt.id));
+      click(btn());
+      ok('原分类自己的记录归到目标', DS.getRecords().find(r => r.id === 'm7a').categoryId === tgt.id);
+      ok('子分类的记录仍在子分类', DS.getRecords().find(r => r.id === 'm7b').categoryId === kid.id);
+      ok('子分类挂到了目标下', DS.getCategory(kid.id) && DS.getCategory(kid.id).parentId === tgt.id);
+    } else {
+      ok('（找不到带子分类的分类，跳过 M7）', true);
+    }
+  }
+
+  section('M8 选中的目标在列表里有标记（点了要看得出来）');
+  {
+    const roots = DS.getExpenseRootCategories();
+    const a = roots[0], b = roots.find(c => c.id !== a.id && !DS.getChildren(c.id).length) || roots[1];
+    openMerge(a.id);
+    const t = roots.find(c => c.id !== a.id);
+    click(row(t.id));
+    const mark = w.document.querySelector('#catTreeHost .cat-header.picked');
+    ok('被选中的那一行有 picked 标记', !!mark && mark.parentElement.getAttribute('data-catid') === t.id);
+    ok('只有一行有标记', w.document.querySelectorAll('#catTreeHost .cat-header.picked').length === 1);
+    w.closeModal();
+  }
+
   ok('过程中页面没有报错', pageErrors.length === 0, pageErrors);
   console.log('\n结果: ' + pass + ' 通过 / ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
