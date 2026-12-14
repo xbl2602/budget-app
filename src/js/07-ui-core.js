@@ -157,9 +157,30 @@ const ModalQueue = (function() {
 /* ============================================================
    BILLS CENTER MODAL
    ============================================================ */
-function openBillsCenter() {
-  const now = new Date();
-  const month = getMonthKey(now.toISOString());
+// The month the bills center is showing ('YYYY-MM'). Opening it from outside always
+// starts on the current month; the arrows / month box inside move it, and every save
+// below writes to THIS month — not to "today's month" — so past and future months can
+// be viewed and edited too.
+let billsMonth = null;
+
+function billsCurrentMonth() { return getMonthKey(new Date().toISOString()); }
+
+function billsShiftMonth(month, delta) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+}
+
+function billsGoMonth(delta) { openBillsCenter(billsShiftMonth(billsMonth || billsCurrentMonth(), delta)); }
+
+function billsSetMonth(value) {
+  if (/^\d{4}-\d{2}$/.test(value)) openBillsCenter(value);
+}
+
+function openBillsCenter(monthArg) {
+  const month = (typeof monthArg === 'string' && /^\d{4}-\d{2}$/.test(monthArg)) ? monthArg : billsCurrentMonth();
+  billsMonth = month;
+  const phase = getMonthPhase(month);
   const year = month.split('-')[0];
   const mon = month.split('-')[1];
   const income = DataStore.getMonthlyIncome(month);
@@ -179,6 +200,16 @@ function openBillsCenter() {
   content.innerHTML = '';
   content.insertAdjacentHTML('beforeend',
     `<div class="modal-title" style="font-size:1.1rem">📋 ${__('ui.bills.modalTitle', year, mon)}</div>` +
+    `<div class="flex items-center gap-8" style="justify-content:center;margin-bottom:8px">` +
+      `<button class="btn btn-ghost btn-sm" onclick="billsGoMonth(-1)" aria-label="${__('ui.bills.prevMonth')}">◀</button>` +
+      `<input type="month" class="input-field" style="width:160px" value="${month}" onchange="billsSetMonth(this.value)">` +
+      `<button class="btn btn-ghost btn-sm" onclick="billsGoMonth(1)" aria-label="${__('ui.bills.nextMonth')}">▶</button>` +
+    `</div>` +
+    (phase === 'current' ? '' :
+      `<div class="text-sm text-muted" style="text-align:center;margin-bottom:8px">` +
+        (phase === 'past' ? __('ui.bills.pastHint') : __('ui.bills.futureHint')) +
+        ` <a href="#" onclick="openBillsCenter();return false" style="color:var(--primary)">${__('ui.bills.backToCurrent')}</a>` +
+      `</div>`) +
     `<div style="max-height:60vh;overflow-y:auto;padding:4px 0" id="${bodyId}"></div>`
   );
   const body = document.getElementById(bodyId);
@@ -234,16 +265,16 @@ function openBillsCenter() {
       `<div style="padding:4px 0">` +
         `<div class="flex items-center justify-between" style="padding:4px 0">` +
           `<span class="text-sm">${__('ui.bills.incomeLabel')}</span>` +
-          `<span class="font-bold">${formatMoney(income)}</span>` +
+          `<span class="font-bold" id="billSumIncome">${formatMoney(income)}</span>` +
         `</div>` +
         `<div class="flex items-center justify-between" style="padding:4px 0">` +
           `<span class="text-sm">${__('ui.bills.totalBillsLabel')}</span>` +
-          `<span class="font-bold" style="color:var(--danger)">${formatMoney(totalBills)}</span>` +
+          `<span class="font-bold" style="color:var(--danger)" id="billSumTotal">${formatMoney(totalBills)}</span>` +
         `</div>` +
         `<div class="bills-summary-divider"></div>` +
         `<div class="flex items-center justify-between" style="padding:4px 0">` +
           `<span class="text-sm font-semibold">${__('ui.bills.disposableLabel')}</span>` +
-          `<span class="font-bold bills-total-amount">${formatMoney(netDisp)}</span>` +
+          `<span class="font-bold bills-total-amount" id="billSumNet">${formatMoney(netDisp)}</span>` +
         `</div>` +
       `</div>` +
     `</div>`
@@ -269,33 +300,33 @@ function closeBillsCenter() {
 }
 
 function saveBillIncome(amount) {
-  const month = getMonthKey(new Date().toISOString());
+  const month = billsMonth || billsCurrentMonth();
   DataStore.setMonthlyIncome(month, parseFloat(amount) || 0);
   // Update summary
   updateBillSummary();
 }
 
 function saveBillAmount(billId, amount) {
-  const month = getMonthKey(new Date().toISOString());
+  const month = billsMonth || billsCurrentMonth();
   DataStore.setBillAmount(month, billId, parseFloat(amount) || 0);
   updateBillSummary();
 }
 
 function updateBillSummary() {
   // Recalculate summary - the modal is still open, update DOM
-  const month = getMonthKey(new Date().toISOString());
+  const month = billsMonth || billsCurrentMonth();
   const income = DataStore.getMonthlyIncome(month);
-  const amounts = DataStore.getBillAmounts(month);
-  const totalBills = Object.values(amounts).reduce((s, v) => s + (parseFloat(v) || 0), 0);
+  const totalBills = DataStore.getBillTotal(month);
   const netDisp = Math.max(0, income - totalBills);
-  // Find summary elements (they exist in the modal)
-  // For simplicity, we update inline by re-rendering affected part only
-  // For full refresh, user can close and reopen
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = formatMoney(v); };
+  set('billSumIncome', income);
+  set('billSumTotal', totalBills);
+  set('billSumNet', netDisp);
 }
 
 function addNewBillRow() {
   // Add a new bill category inline
-  const month = getMonthKey(new Date().toISOString());
+  const month = billsMonth || billsCurrentMonth();
   const cat = DataStore.addBillCategory({
     name: __('ui.bills.defaultBillName'),
     icon: '📄',
@@ -305,18 +336,18 @@ function addNewBillRow() {
   // Add empty amount
   DataStore.setBillAmount(month, cat.id, 0);
   // Re-render bills center
-  openBillsCenter();
+  openBillsCenter(billsMonth);
 }
 
 function deleteBillCategoryFromCenter(id) {
   if (!confirm(__('ui.bills.confirmDelete'))) return;
   // Clean up amounts
-  const month = getMonthKey(new Date().toISOString());
+  const month = billsMonth || billsCurrentMonth();
   if (DataStore._data.billAmounts && DataStore._data.billAmounts[month]) {
     delete DataStore._data.billAmounts[month][id];
   }
   DataStore.deleteBillCategory(id);
-  openBillsCenter();
+  openBillsCenter(billsMonth);
 }
 
 function editBillCategory(id) {
@@ -345,7 +376,7 @@ function editBillCategory(id) {
       <input type="hidden" id="billColorInput" value="${cat.color}">
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" onclick="closeModal();openBillsCenter()">${__('ui.bills.cancelButton')}</button>
+      <button class="btn btn-ghost" onclick="closeModal();openBillsCenter(billsMonth)">${__('ui.bills.cancelButton')}</button>
       <button class="btn btn-primary" onclick="saveBillCategoryEdit('${id}')">💾 ${__('ui.bills.saveButton')}</button>
     </div>
   `);
@@ -358,7 +389,7 @@ function saveBillCategoryEdit(id) {
   if (!name) { showToast(__('ui.bills.nameRequired'), 'error'); return; }
   DataStore.updateBillCategory(id, { name, icon: icon || '📄', color });
   closeModal();
-  openBillsCenter();
+  openBillsCenter(billsMonth);
 }
 
 function openBillCategoryManager() {
@@ -380,7 +411,7 @@ function openBillCategoryManager() {
     </div>
     <div class="modal-actions">
       <button class="btn btn-outline" onclick="closeModal();addNewBillRow()">${__('ui.bills.addCategory')}</button>
-      <button class="btn btn-ghost" onclick="closeModal();openBillsCenter()">${__('ui.bills.backButton')}</button>
+      <button class="btn btn-ghost" onclick="closeModal();openBillsCenter(billsMonth)">${__('ui.bills.backButton')}</button>
     </div>
   `;
   showModal(html);
@@ -858,6 +889,11 @@ function bindActivityListeners() {
     'ui.bills.deleteButton': { zh: '删除', en: 'Delete' },
     'ui.bills.addCategory': { zh: '＋ 添加账单分类', en: '＋ Add Category' },
     'ui.bills.backButton': { zh: '返回', en: 'Back' },
+    'ui.bills.prevMonth': { zh: '上个月', en: 'Previous month' },
+    'ui.bills.nextMonth': { zh: '下个月', en: 'Next month' },
+    'ui.bills.pastHint': { zh: '这是过去的月份，改了会影响那个月的统计。', en: 'A past month. Changes here affect that month\'s stats.' },
+    'ui.bills.futureHint': { zh: '这个月还没开始，可以提前填好。', en: 'This month hasn\'t started. You can fill it in ahead.' },
+    'ui.bills.backToCurrent': { zh: '回到本月', en: 'Back to this month' },
     'ui.bills.editHint': { zh: '点击编辑', en: 'Click to edit' },
     // PIN
     'ui.pin.lockedTitle': { zh: '应用已锁定', en: 'App Locked' },
@@ -913,6 +949,8 @@ function bindActivityListeners() {
   window.closeModal = closeModal;
   window.ModalQueue = ModalQueue;
   window.openBillsCenter = openBillsCenter;
+  window.billsGoMonth = billsGoMonth;
+  window.billsSetMonth = billsSetMonth;
   window.closeBillsCenter = closeBillsCenter;
   window.saveBillIncome = saveBillIncome;
   window.saveBillAmount = saveBillAmount;
