@@ -379,6 +379,22 @@ bash build.sh   # 将 src/ 下所有文件拼合为根目录的 index.html
 
 ---
 
+### 7b. `07b-motion.js` — 丝滑动效与微交互引擎
+
+| 符号 | 说明 |
+|------|------|
+| `MotionEngine.canAnimate()` | 环境安全闸：jsdom 或 `prefers-reduced-motion: reduce` 下自动静默，零干扰测试与无障碍 |
+| `MotionEngine.syncNavPills(immediate)` | 同步桌面侧边栏与移动端底部导航的滑动聚焦色块 |
+| `MotionEngine.syncSegmented(root)` | 同步全站分段切换器（收支、统计视图/层级/密度、购买计划模式）的常驻滑动色块 |
+| `MotionEngine.rollNumbers(root, scope, isNav)` | 全站 KPI 金额与百分比等宽数字平滑滚动变化（支持复合数字，不破坏子元素） |
+| `MotionEngine.animateBars(root, scope, isNav)` | 预算条、储蓄对比条与计划进度条跨重渲染平滑伸缩 |
+| `MotionEngine.onNavigate(tab, prevTab)` | 方向感知页面切入动画、标题切换与导航滑块联动 |
+| `MotionEngine.startThemeTransition()` | 深浅色切换时的短时平滑色彩过渡 |
+
+另在捕获阶段监听点击完成跨 `innerHTML` 重渲染的 FLIP 聚焦色块转移（设置页口径/目标/锁定时长开关、追账中心 `.split-tabs`），以及全站按钮指针落点水波纹。
+
+---
+
 ### 8. `08-money-input.js` — 金额输入（Touch 'n Go 式，从分开始填）
 
 数字从小数点后开始填：键入 `23642` → `236.42`（`2`→0.02 · `23`→0.23 · `236`→2.36 · `2364`→23.64）；退格去掉末位；不需要小数点键，所以手机 `inputmode="numeric"` 的纯数字键盘就够用。**全应用所有「金额」输入框都用它**。

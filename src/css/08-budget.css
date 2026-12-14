@@ -9,6 +9,15 @@
   cursor: pointer;
   user-select: none;
   line-height: 1;
+  background: var(--bg);
+  transition: border-color 180ms ease, transform 180ms var(--ease-spring-snappy);
+  -webkit-tap-highlight-color: transparent;
+}
+.budget-view-toggle:hover {
+  border-color: var(--primary-light);
+}
+.budget-view-toggle:active {
+  transform: scale(0.96);
 }
 .budget-view-toggle .bvt-slider {
   position: absolute;
@@ -19,16 +28,19 @@
   background: var(--primary);
   border-radius: 5px;
   z-index: 1;
-  transition: left 0.2s ease;
+  box-shadow: 0 1px 4px rgba(99, 102, 241, 0.28);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 320ms var(--ease-spring);
 }
 .budget-view-toggle.segmented .bvt-slider {
-  left: 50%;
+  transform: translate3d(100%, 0, 0);
 }
 .budget-view-toggle .bvt-label {
   padding: 3px 10px;
   position: relative;
   z-index: 2;
-  transition: color 0.15s;
+  transition: color 200ms var(--ease-out-expo);
   color: var(--text-primary);
 }
 .budget-view-toggle .bvt-label.active {
@@ -37,5 +49,6 @@
 
 /* Budget progress bar fill */
 .budget-bar-fill {
-  transition: width 0.35s ease;
+  transition: width 460ms var(--ease-out-expo), background-color 260ms ease;
+  will-change: width;
 }

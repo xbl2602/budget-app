@@ -881,7 +881,10 @@ function setEditRecordType(type, initial) {
   if (avgRow) avgRow.style.display = expenseActive ? '' : 'none';
   const prefix = document.getElementById('editAmountPrefix');
   if (prefix) prefix.style.color = expenseActive ? 'var(--primary)' : 'var(--success)';
-  if (initial) return;
+  if (initial) {
+    if (window.MotionEngine) MotionEngine.syncSegmented(document.getElementById('modalContent'));
+    return;
+  }
   selectedCategoryId = null;
   window.selectedCategoryId = null;
   const disp = document.getElementById('editCategoryDisplay');
@@ -889,6 +892,7 @@ function setEditRecordType(type, initial) {
     disp.textContent = __('records.edit.select');
     disp.style.color = 'var(--text-muted)';
   }
+  if (window.MotionEngine) MotionEngine.syncSegmented(document.getElementById('modalContent'));
 }
 
 function submitEditRecord(e, id) {

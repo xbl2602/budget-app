@@ -83,18 +83,32 @@
   padding: 4px 10px;
   font-size: 0.78rem;
   cursor: pointer;
-  transition: var(--transition-fast);
+  transition: transform 180ms var(--ease-spring-snappy),
+              border-color 180ms ease,
+              color 180ms ease,
+              background-color 180ms ease,
+              box-shadow 200ms var(--ease-out-expo);
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 .view-toggle-btn:hover {
   border-color: var(--primary);
   color: var(--primary);
+  transform: translate3d(0, -1px, 0);
+}
+.view-toggle-btn:active {
+  transform: scale(0.95);
+  transition-duration: 80ms;
 }
 .view-toggle-btn.active {
   background: var(--primary);
   color: white;
   border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.24);
 }

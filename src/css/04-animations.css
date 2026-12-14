@@ -1,24 +1,86 @@
-/* ===== ANIMATIONS ===== */
+/* ===== ANIMATIONS & MICRO-INTERACTIONS ===== */
+
+/* True spring physics curves via CSS linear() where supported */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(
+      0, 0.012 1.2%, 0.048 2.5%, 0.194 5.5%, 0.525 11.5%, 0.779 17.5%,
+      0.933 23.5%, 1.007 29.5%, 1.033 35.5%, 1.031 42.5%, 1.014 52%,
+      1.002 64%, 0.999 78%, 1
+    );
+    --ease-spring-snappy: linear(
+      0, 0.025 1.5%, 0.105 3.3%, 0.376 7.8%, 0.728 14.2%, 0.936 21%,
+      1.015 28.5%, 1.024 36.5%, 1.01 47%, 1.001 62%, 1
+    );
+  }
+}
+
+/* Smooth theme cross-fade (only toggled briefly during theme switch) */
+html.theme-transitioning,
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+  transition: background-color 260ms var(--ease-out-expo),
+              color 220ms var(--ease-out-expo),
+              border-color 240ms var(--ease-out-expo),
+              box-shadow 240ms var(--ease-out-expo) !important;
+}
+
 @keyframes slideInLeft {
-  from { opacity: 0; transform: translateX(-20px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translate3d(-16px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes pageEnter {
-  from { opacity: 0; transform: translateX(24px) scale(0.98); }
-  to { opacity: 1; transform: translateX(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.994); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pageEnterForward {
+  from { opacity: 0; transform: translate3d(16px, 0, 0) scale(0.994); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pageEnterBackward {
+  from { opacity: 0; transform: translate3d(-16px, 0, 0) scale(0.994); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pageEnterDown {
+  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.995); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes pageEnterUp {
+  from { opacity: 0; transform: translate3d(0, -12px, 0) scale(0.995); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes titleSwap {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes cardStaggerIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
 @keyframes modalScale {
-  from { opacity: 0; transform: scale(0.92) translateY(18px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.95); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
 @keyframes toastSlide {
-  from { opacity: 0; transform: translateY(-20px) scale(0.92); }
-  70% { opacity: 1; transform: translateY(4px) scale(1.01); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, -16px, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, -10px, 0) scale(0.96); }
 }
 
 @keyframes shake {
@@ -26,27 +88,22 @@
   10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
   20%, 40%, 60%, 80% { transform: translateX(4px); }
 }
-.shake { animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+.shake { animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
 
 @keyframes slideInRight {
-  from { opacity: 0; transform: translateX(30px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translate3d(24px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-.warning-slide { animation: slideInRight 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.warning-slide { animation: slideInRight 0.4s var(--ease-spring); }
 
 @keyframes slideUp {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes bpFadeIn {
-  from { opacity: 0.5; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  from { opacity: 0.4; transform: translate3d(0, -5px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes chartModalFadeIn {
@@ -54,8 +111,8 @@
   to { opacity: 1; }
 }
 @keyframes chartModalScaleIn {
-  from { opacity: 0; transform: scale(0.85); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0; transform: scale(0.92) translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: scale(1) translate3d(0, 0, 0); }
 }
 
 @keyframes expandFadeIn {
@@ -63,6 +120,284 @@
   to { opacity: 1; }
 }
 @keyframes expandSlideIn {
-  from { opacity: 0; transform: translateY(20px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes navIconPop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.18) translateY(-1px); }
+  100% { transform: scale(1.1); }
+}
+
+@keyframes motionRippleExpand {
+  from {
+    opacity: 0.28;
+    transform: translate3d(-50%, -50%, 0) scale(0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(-50%, -50%, 0) scale(1);
+  }
+}
+
+@keyframes motionNumPulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  35% { transform: scale(1.035); filter: brightness(1.08); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes motionCheckPop {
+  0% { transform: scale(0.82); }
+  55% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+/* ===== DIRECTION-AWARE PAGE TRANSITIONS ===== */
+.page-section.active {
+  animation: pageEnter 240ms var(--ease-out-expo) both;
+}
+.page-section.page-enter-forward {
+  animation: pageEnterForward 260ms var(--ease-out-expo) both;
+}
+.page-section.page-enter-backward {
+  animation: pageEnterBackward 260ms var(--ease-out-expo) both;
+}
+@media (min-width: 1024px) {
+  .page-section.page-enter-forward {
+    animation: pageEnterDown 250ms var(--ease-out-expo) both;
+  }
+  .page-section.page-enter-backward {
+    animation: pageEnterUp 250ms var(--ease-out-expo) both;
+  }
+}
+
+.title-swap {
+  animation: titleSwap 220ms var(--ease-out-expo) both;
+}
+
+.motion-stagger {
+  animation: cardStaggerIn 280ms var(--ease-out-expo) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+
+/* ===== SLIDING SIDEBAR & BOTTOM NAV INDICATORS ===== */
+.sidebar-nav {
+  position: relative;
+}
+.motion-sidebar-pill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 0;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  background: rgba(99, 102, 241, 0.11);
+  box-shadow: inset 3px 0 0 var(--primary);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  will-change: transform, height;
+  transition: transform 340ms var(--ease-spring),
+              height 260ms var(--ease-out-expo),
+              opacity 180ms ease;
+}
+[data-theme="dark"] .motion-sidebar-pill {
+  background: rgba(129, 140, 248, 0.16);
+}
+.motion-sidebar-pill.ready { opacity: 1; }
+.motion-sidebar-pill.no-anim { transition: none !important; }
+
+.sidebar-nav.has-motion-pill .sidebar-item {
+  position: relative;
+  z-index: 1;
+}
+.sidebar-nav.has-motion-pill .sidebar-item.active {
+  background: transparent;
+  box-shadow: none;
+}
+.sidebar-nav.has-motion-pill .sidebar-item.active:hover {
+  background: rgba(99, 102, 241, 0.04);
+}
+.sidebar-item .icon {
+  display: inline-block;
+  transition: transform 240ms var(--ease-spring-snappy);
+}
+.sidebar-item:hover .icon {
+  transform: scale(1.1) translateY(-0.5px);
+}
+.sidebar-item.active .icon {
+  transform: scale(1.12);
+}
+
+.bottom-nav {
+  overflow: hidden;
+}
+.motion-bottom-pill {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  height: calc(var(--bottom-nav-height) - 10px);
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.11);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  will-change: transform, width;
+  transition: transform 340ms var(--ease-spring),
+              width 260ms var(--ease-out-expo),
+              opacity 180ms ease;
+}
+[data-theme="dark"] .motion-bottom-pill {
+  background: rgba(129, 140, 248, 0.16);
+}
+.motion-bottom-pill::after {
+  content: '';
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--primary);
+}
+.motion-bottom-pill.ready { opacity: 1; }
+.motion-bottom-pill.no-anim { transition: none !important; }
+
+.bottom-nav.has-motion-pill .nav-item {
+  position: relative;
+  z-index: 1;
+}
+.bottom-nav.has-motion-pill .nav-item::after {
+  opacity: 0;
+}
+.bottom-nav.has-motion-pill .nav-item.active .nav-icon {
+  animation: navIconPop 340ms var(--ease-spring-snappy) both;
+}
+
+/* ===== UNIVERSAL SLIDING SEGMENTED PILL & FLIP GHOST ===== */
+.motion-seg-host {
+  position: relative;
+  isolation: isolate;
+}
+.motion-seg-host > *:not(.motion-seg-pill) {
+  position: relative;
+  z-index: 1;
+  transition: color 200ms var(--ease-out-expo),
+              border-color 200ms var(--ease-out-expo),
+              transform 160ms var(--ease-spring-snappy),
+              background-color 180ms ease;
+}
+.motion-seg-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.24);
+  will-change: transform, width, height;
+  transition: transform 320ms var(--ease-spring),
+              width 280ms var(--ease-spring),
+              height 240ms var(--ease-out-expo),
+              background-color 240ms var(--ease-out-expo),
+              border-radius 200ms ease,
+              opacity 160ms ease;
+}
+.motion-seg-pill.no-anim {
+  transition: none !important;
+}
+.motion-seg-host .motion-seg-active {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+/* Temporary FLIP flying block for controls inside full innerHTML re-renders */
+.motion-flip-ghost {
+  position: fixed;
+  z-index: 900;
+  pointer-events: none;
+  margin: 0;
+  will-change: transform, opacity;
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.22);
+}
+
+/* ===== POINTER RIPPLE ===== */
+.motion-ripple-host {
+  position: relative;
+  overflow: hidden;
+}
+.motion-ripple {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  background: currentColor;
+  z-index: 3;
+  will-change: transform, opacity;
+  animation: motionRippleExpand 440ms var(--ease-out-expo) forwards;
+}
+
+/* ===== NUMBER ROLLING FEEDBACK ===== */
+.motion-num-pulse {
+  display: inline-block;
+  transform-origin: left center;
+  animation: motionNumPulse 320ms var(--ease-out-expo);
+}
+.text-center .motion-num-pulse,
+[style*="text-align:center"] .motion-num-pulse {
+  transform-origin: center center;
+}
+
+/* ===== TACTILE CHECKBOXES & RADIOS ===== */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
+  transition: transform 180ms var(--ease-spring-snappy);
+}
+input[type="checkbox"]:active,
+input[type="radio"]:active {
+  transform: scale(0.86);
+}
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  animation: motionCheckPop 260ms var(--ease-spring-snappy);
+}
+
+/* ===== CARD HOVER & INTERACTIVE CARDS ===== */
+.card-hover:hover {
+  transform: translate3d(0, -2px, 0);
+  box-shadow: var(--shadow-md);
+}
+
+.toast.toast-leaving {
+  animation: toastOut 220ms var(--ease-exit) forwards !important;
+  pointer-events: none;
+}
+
+/* ===== FOCUS RING ACCESSIBILITY ===== */
+button:focus-visible,
+[role="button"]:focus-visible,
+.sidebar-item:focus-visible,
+.nav-item:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ===== REDUCED MOTION ===== */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .motion-ripple,
+  .motion-flip-ghost {
+    display: none !important;
+  }
 }

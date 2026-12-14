@@ -166,7 +166,21 @@
   color: var(--text-secondary);
   font-size: 0.85rem;
   cursor: pointer;
-  transition: var(--transition-fast);
+  transition: transform 180ms var(--ease-spring-snappy),
+              background-color 180ms ease,
+              border-color 180ms ease,
+              color 180ms ease;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.split-tab:hover:not(.active) {
+  border-color: var(--primary-light);
+  color: var(--primary);
+}
+.split-tab:active {
+  transform: scale(0.96);
 }
 
 .split-tab.active {

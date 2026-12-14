@@ -7,12 +7,15 @@
   box-shadow: var(--shadow);
   padding: 16px;
   margin-bottom: 12px;
-  transition: var(--transition);
+  transition: transform 240ms var(--ease-out-expo),
+              box-shadow 240ms var(--ease-out-expo),
+              border-color 200ms ease,
+              background-color 200ms ease;
   border: 1px solid transparent;
 }
 
 .card:hover {
-  transform: translateY(-2px);
+  transform: translate3d(0, -1.5px, 0);
   box-shadow: var(--shadow-md);
   border-color: var(--border);
 }
@@ -36,37 +39,46 @@
   border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: 0.9rem;
-  transition: var(--transition-fast);
+  transition: transform 200ms var(--ease-spring-snappy),
+              background-color 180ms var(--ease-out-expo),
+              border-color 180ms var(--ease-out-expo),
+              color 180ms var(--ease-out-expo),
+              box-shadow 200ms var(--ease-out-expo),
+              filter 180ms ease;
   cursor: pointer;
   border: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   position: relative;
   overflow: hidden;
+  will-change: transform;
 }
 
-.btn:active { transform: scale(0.96); }
-.btn:hover { transform: translateY(-1px); }
-.btn:active::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: rgba(255,255,255,0.2);
-  border-radius: inherit;
-  pointer-events: none;
+.btn:hover:not(:disabled) {
+  transform: translate3d(0, -1px, 0);
+}
+.btn:active:not(:disabled) {
+  transform: translate3d(0, 0.5px, 0) scale(0.96);
+  transition-duration: 90ms;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
-.btn-primary { background: var(--primary); color: white; }
-.btn-primary:hover { background: var(--primary-dark); }
-.btn-success { background: var(--success); color: white; }
-.btn-success:hover { background: #059669; }
+.btn-primary { background: var(--primary); color: white; box-shadow: 0 1px 2px rgba(99, 102, 241, 0.22); }
+.btn-primary:hover:not(:disabled) { background: var(--primary-dark); box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3); }
+.btn-primary:active:not(:disabled) { box-shadow: 0 1px 4px rgba(99, 102, 241, 0.25); }
+.btn-success { background: var(--success); color: white; box-shadow: 0 1px 2px rgba(16, 185, 129, 0.22); }
+.btn-success:hover:not(:disabled) { background: #059669; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.28); }
 .btn-warning { background: var(--warning); color: white; }
-.btn-danger { background: var(--danger); color: white; }
-.btn-danger:hover { background: #DC2626; }
+.btn-warning:hover:not(:disabled) { filter: brightness(0.95); box-shadow: 0 4px 12px rgba(245, 158, 11, 0.28); }
+.btn-danger { background: var(--danger); color: white; box-shadow: 0 1px 2px rgba(239, 68, 68, 0.22); }
+.btn-danger:hover:not(:disabled) { background: #DC2626; box-shadow: 0 4px 12px rgba(239, 68, 68, 0.28); }
 .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--text-primary); }
-.btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+.btn-outline:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); background: rgba(99, 102, 241, 0.04); }
 .btn-ghost { background: transparent; color: var(--text-secondary); }
-.btn-ghost:hover { background: var(--bg); color: var(--text-primary); }
+.btn-ghost:hover:not(:disabled) { background: var(--bg); color: var(--text-primary); }
 .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
 .btn-lg { padding: 14px 28px; font-size: 1rem; }
 .btn-block { width: 100%; }
@@ -89,31 +101,45 @@
   background: var(--card-bg);
   color: var(--text-primary);
   font-size: 0.95rem;
-  transition: var(--transition-fast);
+  transition: border-color 180ms var(--ease-out-expo),
+              box-shadow 220ms var(--ease-out-expo),
+              background-color 180ms ease;
 }
 
-.input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(99,102,241,0.12); }
-.input-field:hover { border-color: var(--primary-light); }
+.input-field:focus { border-color: var(--primary); box-shadow: 0 0 0 3.5px rgba(99,102,241,0.16); }
+.input-field:hover:not(:focus) { border-color: var(--primary-light); }
 .input-field::placeholder { color: var(--text-muted); }
 
-/* Modal */
+/* Modal — smooth bidirectional open & close while keeping .open toggle synchronous */
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.45);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
   z-index: 1001;
-  display: none;
+  display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  animation: fadeIn 0.25s ease;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 200ms var(--ease-exit),
+              visibility 0s linear 200ms;
 }
 
 body.modal-open {
   overflow: hidden;
 }
 
-.modal-overlay.open { display: flex; }
+.modal-overlay.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 220ms var(--ease-out-expo),
+              visibility 0s linear 0s;
+}
 
 .modal-content {
   background: var(--card-bg);
@@ -124,8 +150,19 @@ body.modal-open {
   max-height: 88vh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  animation: modalScale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.955);
+  transition: transform 180ms var(--ease-exit),
+              opacity 160ms var(--ease-exit);
+  will-change: transform, opacity;
+}
+
+.modal-overlay.open .modal-content {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: transform 320ms var(--ease-spring),
+              opacity 220ms var(--ease-out-expo);
 }
 
 /* Wide variant — for content that genuinely needs more room, e.g. the sync
@@ -185,7 +222,7 @@ body.modal-open {
   box-shadow: var(--shadow-lg);
   font-size: 0.9rem;
   font-weight: 500;
-  animation: toastSlide 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: toastSlide 340ms var(--ease-spring) both;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -194,6 +231,7 @@ body.modal-open {
   min-width: 200px;
   max-width: 400px;
   line-height: 1.4;
+  will-change: transform, opacity;
 }
 
 .toast.success { border-left-color: var(--success); }

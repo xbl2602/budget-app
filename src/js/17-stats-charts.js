@@ -306,6 +306,7 @@ function expandPie() {
   `;
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';
+  if (window.MotionEngine) requestAnimationFrame(() => MotionEngine.syncSegmented(overlay));
   setTimeout(() => {
     const isCustom = useCustomRange();
     if (statsCatView === 'waffle') {
@@ -359,6 +360,7 @@ function setStatsHierarchyLevel(n) {
     btn.style.background = active ? 'var(--primary)' : '';
     btn.style.color = active ? '#fff' : '';
   });
+  if (window.MotionEngine) MotionEngine.syncSegmented(document);
 }
 
 /* The on-page detail table is opt-in: at level 2/3 it can run to dozens of rows
@@ -419,6 +421,7 @@ function setStatsCatView(view) {
     el.style.background = active ? 'var(--primary)' : '';
     el.style.color = active ? '#fff' : 'var(--text-secondary)';
   });
+  if (window.MotionEngine) MotionEngine.syncSegmented(document);
 }
 
 /* Swap which canvas is showing and redraw it. Nothing about the page layout
@@ -470,6 +473,7 @@ function setCatWaffleDensity(level) {
   const [sD, eD] = statsRangeArgs();
   drawCategoryWaffle('catWaffleChart', sD, eD, 250);
   if (document.getElementById('expandCatWaffle')) drawCategoryWaffle('expandCatWaffle', sD, eD, 360);
+  if (window.MotionEngine) MotionEngine.syncSegmented(document);
 }
 
 function renderCatDensityControl() {

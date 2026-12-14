@@ -24,8 +24,15 @@
   --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
   --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.07), 0 2px 4px -1px rgba(0,0,0,0.04);
   --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.04);
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --transition-fast: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-spring-snappy: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-med: 260ms;
+  --dur-slow: 380ms;
   --sidebar-width: 220px;
   --bottom-nav-height: 64px;
   --header-height: 56px;
@@ -122,10 +129,10 @@ ul, ol { list-style: none; }
 .text-right { text-align: right; }
 .text-xs { font-size: 0.75rem; }
 .text-sm { font-size: 0.85rem; }
-.text-lg { font-size: 1.15rem; }
-.text-xl { font-size: 1.5rem; }
-.text-2xl { font-size: 2rem; }
-.font-bold { font-weight: 700; }
+.text-xl { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.text-2xl { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.text-lg { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.font-bold { font-weight: 700; font-variant-numeric: tabular-nums; }
 .font-semibold { font-weight: 600; }
 .text-muted { color: var(--text-muted); }
 .text-secondary { color: var(--text-secondary); }

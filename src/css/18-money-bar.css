@@ -23,5 +23,9 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms var(--ease-spring-snappy), background-color 140ms ease, border-color 140ms ease;
+  position: relative;
+  overflow: hidden;
 }
-.money-bar button:active { transform: scale(0.95); background: var(--bg-hover); }
+.money-bar button:hover { border-color: var(--primary-light); background: var(--bg-hover); }
+.money-bar button:active { transform: scale(0.92); background: var(--bg-hover); transition-duration: 70ms; }

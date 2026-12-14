@@ -11,6 +11,7 @@ function applyTheme(theme) {
 }
 
 function toggleTheme() {
+  if (window.MotionEngine) MotionEngine.startThemeTransition();
   const current = document.documentElement.getAttribute('data-theme') || 'light';
   const next = current === 'dark' ? 'light' : 'dark';
   applyTheme(next);
@@ -35,10 +36,8 @@ function showToast(message, type = 'success') {
   toast.appendChild(msgSpan);
   container.appendChild(toast);
   setTimeout(() => {
-    toast.style.opacity = '0';
-    toast.style.transform = 'translateY(-10px)';
-    toast.style.transition = 'all 0.3s ease';
-    setTimeout(() => toast.remove(), 300);
+    toast.classList.add('toast-leaving');
+    setTimeout(() => toast.remove(), 240);
   }, 3000);
 }
 

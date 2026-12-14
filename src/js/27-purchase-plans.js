@@ -692,6 +692,7 @@ function updateEditorMode() {
     iconEl.value = MODE_ICON[mode];
   }
   updateEditorPreview();
+  if (window.MotionEngine) MotionEngine.syncSegmented(document.getElementById('modalContent'));
 }
 
 function updateEditorPreview() {

@@ -20,13 +20,19 @@
   font-weight: 500;
   border-radius: 6px;
   cursor: pointer;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 220ms var(--ease-spring-snappy),
+              box-shadow 200ms var(--ease-out-expo),
+              filter 180ms ease;
   position: relative;
 }
 .heatmap-day:hover {
-  transform: scale(1.12);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  transform: scale(1.13) translate3d(0, -1px, 0);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.16);
   z-index: 2;
+}
+.heatmap-day:active {
+  transform: scale(0.95);
+  transition-duration: 80ms;
 }
 .heatmap-day.future {
   opacity: 0.35;
@@ -42,11 +48,13 @@
   color: #64748B;
 }
 .heatmap-day .heatmap-tooltip {
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
   position: absolute;
-  bottom: 110%;
+  bottom: 112%;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 4px, 0) scale(0.94);
   background: #1E293B;
   color: white;
   padding: 4px 10px;
@@ -55,10 +63,20 @@
   white-space: nowrap;
   z-index: 10;
   font-weight: 500;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.22);
+  transition: opacity 160ms var(--ease-out-expo),
+              transform 200ms var(--ease-spring-snappy),
+              visibility 0s linear 160ms;
 }
 [data-theme="dark"] .heatmap-day .heatmap-tooltip { background: #0F172A; }
-.heatmap-day:hover .heatmap-tooltip { display: block; }
+.heatmap-day:hover .heatmap-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  transition: opacity 160ms var(--ease-out-expo),
+              transform 220ms var(--ease-spring-snappy),
+              visibility 0s linear 0s;
+}
 .heatmap-weekday {
   text-align: center;
   font-size: 0.7rem;

@@ -69,6 +69,7 @@ function navigateTo(tab) {
   else if (tab === 'settings') renderSettings();
 
   applyI18nToDOM();
+  if (window.MotionEngine) MotionEngine.onNavigate(tab, prevTab);
 }
 
 // Navigation event listeners — direct binding with DOM-ready guard (C2)

@@ -251,7 +251,7 @@
 .plan-bar-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width var(--transition);
+  transition: width 460ms var(--ease-out-expo);
 }
 
 /* Dual layer: settled solid + this month's forecast as a hatched overlay */
@@ -411,10 +411,18 @@
   background: var(--card-bg);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: var(--transition-fast);
+  transition: transform 180ms var(--ease-spring-snappy),
+              background-color 180ms ease,
+              border-color 180ms ease,
+              color 180ms ease;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.plan-mode-btn:hover { background: var(--bg-hover); }
+.plan-mode-btn:hover:not(.active) { background: var(--bg-hover); border-color: var(--primary-light); }
+.plan-mode-btn:active { transform: scale(0.96); }
 
 .plan-mode-btn.active {
   border-color: var(--primary);
@@ -465,10 +473,11 @@
   border-radius: var(--radius-sm);
   background: none;
   cursor: pointer;
-  transition: var(--transition-fast);
+  transition: transform 180ms var(--ease-spring-snappy), background-color 150ms ease;
 }
 
-.plan-emoji:hover { background: var(--bg-hover); }
+.plan-emoji:hover { background: var(--bg-hover); transform: scale(1.18); }
+.plan-emoji:active { transform: scale(0.9); }
 
 @media (max-width: 480px) {
   .plan-emoji-grid { grid-template-columns: repeat(6, 1fr); }

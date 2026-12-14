@@ -23,6 +23,7 @@
   background: var(--bg-secondary, #f9fafb);
   font-weight: 500;
   font-size: 0.9rem;
+  transition: background-color 180ms ease;
 }
 .whatif-cat-root-header:hover {
   background: var(--bg-hover, #f3f4f6);
@@ -31,6 +32,8 @@
   font-size: 0.7rem;
   width: 16px;
   text-align: center;
+  display: inline-block;
+  transition: transform 240ms var(--ease-spring);
 }
 .whatif-cat-body {
   padding: 8px 12px 8px 28px;
@@ -87,7 +90,7 @@
   height: 100%;
   background: var(--primary, #6366F1);
   border-radius: 4px;
-  transition: width 0.3s;
+  transition: width 460ms var(--ease-out-expo);
 }
 .whatif-ring {
   border-radius: 50%;
@@ -129,7 +132,7 @@
   top: 0;
   height: 100%;
   border-radius: 7px;
-  transition: width 0.4s ease;
+  transition: width 480ms var(--ease-out-expo), left 480ms var(--ease-out-expo), right 480ms var(--ease-out-expo);
   min-width: 4px;
 }
 .savings-bar-fill.fill-better {

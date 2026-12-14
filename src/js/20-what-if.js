@@ -608,8 +608,11 @@ function drawWhatIfRings(result, adjustedTotal) {
 }
 
 // Helper to draw a simple ring (named differently to avoid collision with existing drawRing)
+const _simpleRingMem = new Map();
+const _simpleRingRaf = new Map();
 function drawSimpleRing(canvas, percent, fillColor, bgColor) {
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   const cssW = rect.width || canvas.width;
@@ -632,25 +635,65 @@ function drawSimpleRing(canvas, percent, fillColor, bgColor) {
   const themeSuccess = styles.getPropertyValue('--success').trim() || '#10B981';
   const themeText = styles.getPropertyValue('--text-primary').trim() || '#1E293B';
 
-  ctx.clearRect(0, 0, cssW, cssH);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = bgColor || themeBorder;
-  ctx.lineWidth = lineWidth;
-  ctx.stroke();
+  const targetPct = Math.min(Math.max(percent || 0, 0), 1);
+  const memKey = canvas.id || 'wi-ring';
+  const prevPct = _simpleRingMem.has(memKey) ? _simpleRingMem.get(memKey) : 0;
+  _simpleRingMem.set(memKey, targetPct);
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(percent, 1));
-  ctx.strokeStyle = fillColor || (percent > 0.5 ? themePrimary : themeSuccess);
-  ctx.lineWidth = lineWidth;
-  ctx.lineCap = 'round';
-  ctx.stroke();
+  const prevRaf = _simpleRingRaf.get(memKey);
+  if (prevRaf) {
+    cancelAnimationFrame(prevRaf);
+    _simpleRingRaf.delete(memKey);
+  }
 
-  ctx.fillStyle = themeText;
-  ctx.font = 'bold 14px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText((percent * 100).toFixed(0) + '%', cx, cy);
+  function paint(p) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = bgColor || themeBorder;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+
+    if (p > 0) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p);
+      ctx.strokeStyle = fillColor || (p > 0.5 ? themePrimary : themeSuccess);
+      ctx.lineWidth = lineWidth;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = themeText;
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText((p * 100).toFixed(0) + '%', cx, cy);
+  }
+
+  const canAnim = !!(window.MotionEngine && window.MotionEngine.canAnimate && window.MotionEngine.canAnimate());
+  if (!canAnim || Math.abs(targetPct - prevPct) < 0.002) {
+    paint(targetPct);
+    return;
+  }
+
+  const start = performance.now();
+  const duration = 480;
+  function step(now) {
+    if (!canvas.isConnected) {
+      _simpleRingRaf.delete(memKey);
+      return;
+    }
+    const rawT = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - rawT, 3);
+    paint(prevPct + (targetPct - prevPct) * eased);
+    if (rawT < 1) {
+      _simpleRingRaf.set(memKey, requestAnimationFrame(step));
+    } else {
+      _simpleRingRaf.delete(memKey);
+    }
+  }
+  _simpleRingRaf.set(memKey, requestAnimationFrame(step));
 }
 
 /* ============================================================

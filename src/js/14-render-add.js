@@ -172,6 +172,7 @@ function setAddRecordType(type) {
       toggleAddSplitForm(false);
     }
   }
+  if (window.MotionEngine) MotionEngine.syncSegmented(document.getElementById('page-add'));
 }
 
 function submitRecord(e) {
